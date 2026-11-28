@@ -38229,6 +38229,7 @@ import path6 from "node:path";
 
 // packages/ce/src/runtime/constants.ts
 var REACHED_THRESHOLD = 0.7;
+var FINAL_SCREENSHOT_MAX_HEIGHT = 6e3;
 var SETTLE_TIMEOUT_MS = 3e3;
 var FINAL_RESERVE_CAP_MS = 1e4;
 var FINAL_RESERVE_FRACTION = 0.2;
@@ -38860,8 +38861,27 @@ async function takeScreenshot(input2) {
     path: input2.path,
     animations: "disabled",
     mask: input2.masks,
-    ...input2.timeoutMs === void 0 ? {} : { timeout: input2.timeoutMs }
+    ...input2.timeoutMs === void 0 ? {} : { timeout: input2.timeoutMs },
+    ...input2.clip === void 0 ? {} : { fullPage: true, clip: input2.clip }
   });
+}
+var PAGE_SIZE_SCRIPT = String.raw`(() => {
+  const root = document.documentElement;
+  const body = document.body;
+  return [window.innerWidth, Math.max(root ? root.scrollHeight : 0, body ? body.scrollHeight : 0)];
+})()`;
+var isPositiveFinite = (value) => typeof value === "number" && Number.isFinite(value) && value > 0;
+async function measureFullPageClip(page, maxHeight) {
+  let answer;
+  try {
+    answer = await page.evaluate(PAGE_SIZE_SCRIPT);
+  } catch {
+    return void 0;
+  }
+  if (!Array.isArray(answer) || answer.length !== 2) return void 0;
+  const [width, height] = answer;
+  if (!isPositiveFinite(width) || !isPositiveFinite(height)) return void 0;
+  return { x: 0, y: 0, width: Math.ceil(width), height: Math.min(Math.ceil(height), maxHeight) };
 }
 async function maskTargetsFor(input2) {
   const { page, filledFieldLocators } = input2;
@@ -39260,7 +39280,14 @@ async function runLoop(input2) {
     try {
       await mkdir3(runDir, { recursive: true });
       const masks = await maskTargetsFor({ page, filledFieldLocators: [...filledFieldLocators], fixtureValues });
-      await takeScreenshot({ page, path: path5.join(runDir, relative), masks, timeoutMs: callTimeout() });
+      const clip = await measureFullPageClip(page, FINAL_SCREENSHOT_MAX_HEIGHT);
+      await takeScreenshot({
+        page,
+        path: path5.join(runDir, relative),
+        masks,
+        timeoutMs: callTimeout(),
+        ...clip === void 0 ? {} : { clip }
+      });
     } catch (cause) {
       if (isTimeoutError(cause)) return void 0;
       throw fail(cause);

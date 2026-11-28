@@ -17,8 +17,15 @@ import { StageError } from '../errors.js';
 import { finalImageQuestions } from '../jev/catalog.js';
 import { JevImageError, type JevImageErrorReason } from '../jev/errors.js';
 import type { JevGateway, Jev_Response } from '../jev/gateway.js';
-import { type EventLogEntry, maskTargetsFor, registerPageHandlers, takeScreenshot, waitForSettle } from './capture.js';
-import { REACHED_THRESHOLD, SETTLE_TIMEOUT_MS, loopDeadlineMs } from './constants.js';
+import {
+  type EventLogEntry,
+  maskTargetsFor,
+  measureFullPageClip,
+  registerPageHandlers,
+  takeScreenshot,
+  waitForSettle,
+} from './capture.js';
+import { FINAL_SCREENSHOT_MAX_HEIGHT, REACHED_THRESHOLD, SETTLE_TIMEOUT_MS, loopDeadlineMs } from './constants.js';
 import {
   buildDecisionRequest,
   buildOptions,
@@ -369,7 +376,15 @@ export async function runLoop(input: RunLoopInput): Promise<LoopResult> {
     try {
       await mkdir(runDir, { recursive: true });
       const masks = await maskTargetsFor({ page, filledFieldLocators: [...filledFieldLocators], fixtureValues });
-      await takeScreenshot({ page, path: path.join(runDir, relative), masks, timeoutMs: callTimeout() });
+      // Full page, so a Subject below the fold reaches the Final_Image_Request (issue #64).
+      const clip = await measureFullPageClip(page, FINAL_SCREENSHOT_MAX_HEIGHT);
+      await takeScreenshot({
+        page,
+        path: path.join(runDir, relative),
+        masks,
+        timeoutMs: callTimeout(),
+        ...(clip === undefined ? {} : { clip }),
+      });
     } catch (cause) {
       if (isTimeoutError(cause)) return undefined;
       throw fail(cause);

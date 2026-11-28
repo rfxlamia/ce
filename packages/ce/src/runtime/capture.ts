@@ -7,6 +7,7 @@
 
 import { sanitizeText, PATH_TEXT_LIMIT } from './observe.js';
 import type {
+  PlaywrightClip,
   PlaywrightDialog,
   PlaywrightDownload,
   PlaywrightLocator,
@@ -185,16 +186,54 @@ export interface TakeScreenshotInput {
   masks: readonly PlaywrightLocator[];
   /** Per-call timeout; omitted when not given. */
   timeoutMs?: number;
+  /** Full-page rectangle to keep (see `measureFullPageClip`); omitted for a viewport screenshot. */
+  clip?: PlaywrightClip;
 }
 
-/** Writes a PNG with animations disabled and every given mask applied. */
+/**
+ * Writes a PNG with animations disabled and every given mask applied. With a `clip`, the
+ * screenshot covers the full page cut to that rectangle; without one, it covers the viewport.
+ */
 export async function takeScreenshot(input: TakeScreenshotInput): Promise<void> {
   await input.page.screenshot({
     path: input.path,
     animations: 'disabled',
     mask: input.masks,
     ...(input.timeoutMs === undefined ? {} : { timeout: input.timeoutMs }),
+    ...(input.clip === undefined ? {} : { fullPage: true, clip: input.clip }),
   });
+}
+
+/** Page-side script: `[innerWidth, scrollHeight]`. Plain JavaScript in a string; reads only. */
+const PAGE_SIZE_SCRIPT = String.raw`(() => {
+  const root = document.documentElement;
+  const body = document.body;
+  return [window.innerWidth, Math.max(root ? root.scrollHeight : 0, body ? body.scrollHeight : 0)];
+})()`;
+
+const isPositiveFinite = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isFinite(value) && value > 0;
+
+/**
+ * The full-page rectangle for the final screenshot: viewport width by page height, the height
+ * capped at `maxHeight` (the bottom is cut). Content wider than the viewport is not included.
+ * Returns `undefined` when the size cannot be read (closed page, script error, or an answer
+ * that is not two positive finite numbers); the caller then takes a viewport screenshot.
+ */
+export async function measureFullPageClip(
+  page: PlaywrightPage,
+  maxHeight: number,
+): Promise<PlaywrightClip | undefined> {
+  let answer: unknown;
+  try {
+    answer = await page.evaluate(PAGE_SIZE_SCRIPT as unknown as () => unknown);
+  } catch {
+    return undefined;
+  }
+  if (!Array.isArray(answer) || answer.length !== 2) return undefined;
+  const [width, height] = answer as unknown[];
+  if (!isPositiveFinite(width) || !isPositiveFinite(height)) return undefined;
+  return { x: 0, y: 0, width: Math.ceil(width), height: Math.min(Math.ceil(height), maxHeight) };
 }
 
 export interface MaskTargetsInput {

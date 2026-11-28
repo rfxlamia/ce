@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   ALL_FORM_FIELDS_SELECTOR,
   maskTargetsFor,
+  measureFullPageClip,
   registerPageHandlers,
   takeScreenshot,
   type EventLogEntry,
@@ -188,6 +189,67 @@ describe('takeScreenshot', () => {
     await takeScreenshot({ page: fake.page, path: '/tmp/a.png', masks: [] });
     expect(fake.screenshots[0]).not.toHaveProperty('timeout');
     expect(fake.screenshots[0]!.animations).toBe('disabled');
+  });
+
+  it('takes a viewport screenshot when no clip is given', async () => {
+    const fake = fakePage();
+    await takeScreenshot({ page: fake.page, path: '/tmp/a.png', masks: [] });
+    expect(fake.screenshots[0]).not.toHaveProperty('fullPage');
+    expect(fake.screenshots[0]).not.toHaveProperty('clip');
+  });
+
+  it('takes a full-page screenshot clipped to the given rectangle, keeping masks', async () => {
+    const fake = fakePage();
+    const mask = [fakeLocator('#email', 1) as unknown as PlaywrightLocator];
+    const clip = { x: 0, y: 0, width: 1280, height: 3000 };
+    await takeScreenshot({ page: fake.page, path: '/tmp/final.png', masks: mask, clip });
+    expect(fake.screenshots[0]).toMatchObject({
+      path: '/tmp/final.png',
+      animations: 'disabled',
+      mask,
+      fullPage: true,
+      clip,
+    });
+  });
+});
+
+describe('measureFullPageClip', () => {
+  const pageAnswering = (answer: () => unknown): PlaywrightPage =>
+    ({ evaluate: async () => answer() }) as unknown as PlaywrightPage;
+
+  it('clips to the full page height when it is below the cap', async () => {
+    const clip = await measureFullPageClip(pageAnswering(() => [1280, 3000]), 6000);
+    expect(clip).toEqual({ x: 0, y: 0, width: 1280, height: 3000 });
+  });
+
+  it('caps the height, truncating the bottom of a tall page', async () => {
+    const clip = await measureFullPageClip(pageAnswering(() => [1280, 9000]), 6000);
+    expect(clip).toEqual({ x: 0, y: 0, width: 1280, height: 6000 });
+  });
+
+  it('keeps a page shorter than the viewport and rounds fractional sizes up', async () => {
+    const clip = await measureFullPageClip(pageAnswering(() => [1280.4, 400.2]), 6000);
+    expect(clip).toEqual({ x: 0, y: 0, width: 1281, height: 401 });
+  });
+
+  it.each([
+    ['zero height', [1280, 0]],
+    ['zero width', [0, 800]],
+    ['NaN', [1280, Number.NaN]],
+    ['Infinity', [1280, Number.POSITIVE_INFINITY]],
+    ['non-numbers', [{ ref: 'e0' }, { ref: 'e1' }]],
+    ['wrong length', [1280]],
+    ['a non-array', 'nope'],
+    ['undefined', undefined],
+  ])('returns undefined for %s', async (_label, answer) => {
+    expect(await measureFullPageClip(pageAnswering(() => answer), 6000)).toBeUndefined();
+  });
+
+  it('returns undefined when the page script throws', async () => {
+    const page = pageAnswering(() => {
+      throw new Error('Target page, context or browser has been closed');
+    });
+    expect(await measureFullPageClip(page, 6000)).toBeUndefined();
   });
 });
 

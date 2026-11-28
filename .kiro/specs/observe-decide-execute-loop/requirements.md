@@ -282,6 +282,7 @@ No feedback item of the second review is declined.
 8. THE Capture SHALL take every screenshot with the Playwright option `animations: 'disabled'`, and with the masks of Requirement 6 criterion 7.
 9. WHEN an Action completes, and before every Observation and every screenshot that follows it, THE Capture SHALL wait for the page to settle: no browser request in flight for 500 ms and an unchanged `domDigest` across two reads 100 ms apart, bounded by the Settle_Timeout.
 10. IF the page has not settled within the Settle_Timeout, THEN THE Capture SHALL append a `settle` entry to the Event_Log and SHALL continue with the page as it is.
+11. THE Runtime_Loop SHALL take the final screenshot of criterion 5 over the full page: Playwright `fullPage: true` with a `clip` of the viewport width by the page height, the height capped at `FINAL_SCREENSHOT_MAX_HEIGHT` (6000 CSS pixels, `runtime/constants.ts`), so that a Subject below the fold reaches the Final_Image_Request (issue #64). A page taller than the cap is truncated at the bottom, and content wider than the viewport is not included. IF the page size cannot be read (closed page, script error, or an answer that is not two positive finite numbers), THEN THE Runtime_Loop SHALL take a viewport screenshot instead and SHALL NOT fail the run. The screenshots of criteria 1 and 2 stay viewport-sized. Criterion 8 (animations disabled, masks of Requirement 6 criterion 7) applies to the full-page screenshot unchanged.
 
 ### Requirement 9: Bounded loop
 

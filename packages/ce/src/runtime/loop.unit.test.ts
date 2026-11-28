@@ -8,7 +8,8 @@ import type { Jev_Request } from '../jev/types.js';
 import { GatewayTestSupport } from './gateway.testsupport.js';
 import { runLoop, type LoopResult } from './loop.js';
 import type { ActionableElementSnapshot } from './observe.js';
-import type { PlaywrightPage } from './playwright-types.js';
+import { FINAL_SCREENSHOT_MAX_HEIGHT } from './constants.js';
+import type { PlaywrightPage, PlaywrightScreenshotOptions } from './playwright-types.js';
 
 // Unit tests for runLoop (task 8.11). Helpers are private to this file (prefix `lu`).
 // Requirements: 3.8, 5.8, 8.1, 8.5, 8.6, 8.7, 10.2, 10.3, 10.6, 10.9, 12.6, 12.7
@@ -23,6 +24,8 @@ interface LuPageOptions {
   crashAfterClick?: boolean;
   /** Throw from `screenshot` on the Nth call (1-based). */
   screenshotFailsOn?: number;
+  /** `[innerWidth, scrollHeight]` answered to the full-page measure script; otherwise it gets snapshots. */
+  pageSize?: [number, number];
 }
 
 interface LuPage {
@@ -30,6 +33,7 @@ interface LuPage {
   /** Ordered trace of `on:<event>` and `evaluate` calls. */
   trace: string[];
   screenshotPaths: string[];
+  screenshotOptions: PlaywrightScreenshotOptions[];
   clicks: () => number;
 }
 
@@ -43,6 +47,7 @@ function luSnapshots(clicks: number): ActionableElementSnapshot[] {
 function luFakePage(options: LuPageOptions = {}): LuPage {
   const trace: string[] = [];
   const screenshotPaths: string[] = [];
+  const screenshotOptions: PlaywrightScreenshotOptions[] = [];
   let clicks = 0;
   let shots = 0;
   const locator = {
@@ -61,13 +66,17 @@ function luFakePage(options: LuPageOptions = {}): LuPage {
     title: async () => 'Unit',
     locator: () => locator,
     goto: async () => undefined,
-    evaluate: async () => {
+    evaluate: async (script: unknown) => {
       trace.push('evaluate');
       if (clicks > 0 && options.crashAfterClick === true) throw new Error('Target page, context or browser has been closed');
+      if (options.pageSize !== undefined && typeof script === 'string' && script.includes('scrollHeight')) {
+        return options.pageSize;
+      }
       return luSnapshots(clicks);
     },
-    screenshot: async (opts?: { path?: string }) => {
+    screenshot: async (opts?: PlaywrightScreenshotOptions) => {
       shots += 1;
+      screenshotOptions.push(opts ?? {});
       if (options.screenshotFailsOn === shots) throw new Error('disk full');
       const bytes = new Uint8Array([137, 80, 78, 71]);
       if (opts?.path !== undefined) {
@@ -85,7 +94,7 @@ function luFakePage(options: LuPageOptions = {}): LuPage {
     close: async () => undefined,
     isClosed: () => false,
   };
-  return { page: page as unknown as PlaywrightPage, trace, screenshotPaths, clicks: () => clicks };
+  return { page: page as unknown as PlaywrightPage, trace, screenshotPaths, screenshotOptions, clicks: () => clicks };
 }
 
 type LuAnswer = 'click' | 'done' | 'give_up';
@@ -228,6 +237,45 @@ describe('runLoop unit tests', () => {
         expect(result.finalImageModel).toBeDefined();
       });
     }
+  });
+
+  describe('final screenshot covers the full page (issue #64)', () => {
+    const isFinal = (o: PlaywrightScreenshotOptions): boolean => (o.path ?? '').endsWith('-final.png');
+
+    it('captures the final screenshot full-page, clipped to the page height; step screenshots stay viewport-sized', async () => {
+      const fake = luFakePage({ pageSize: [1280, 3000] });
+      const gateway = new GatewayTestSupport({ inner: luScriptedGateway(['click', 'done']) });
+      await luRun(fake, gateway);
+      const finals = fake.screenshotOptions.filter(isFinal);
+      const steps = fake.screenshotOptions.filter((o) => !isFinal(o));
+      expect(finals).toHaveLength(1);
+      expect(finals[0]).toMatchObject({ fullPage: true, clip: { x: 0, y: 0, width: 1280, height: 3000 } });
+      expect(finals[0]!.animations).toBe('disabled');
+      expect(finals[0]!.mask).toEqual(steps[0]!.mask);
+      expect(steps.length).toBeGreaterThan(0);
+      for (const o of steps) {
+        expect(o).not.toHaveProperty('fullPage');
+        expect(o).not.toHaveProperty('clip');
+      }
+    });
+
+    it('caps the final screenshot height at FINAL_SCREENSHOT_MAX_HEIGHT', async () => {
+      const fake = luFakePage({ pageSize: [1280, FINAL_SCREENSHOT_MAX_HEIGHT * 3] });
+      const gateway = new GatewayTestSupport({ inner: luScriptedGateway(['done']) });
+      await luRun(fake, gateway);
+      const final = fake.screenshotOptions.find(isFinal)!;
+      expect(final.clip?.height).toBe(FINAL_SCREENSHOT_MAX_HEIGHT);
+    });
+
+    it('falls back to a viewport final screenshot when the page height cannot be read', async () => {
+      const fake = luFakePage();
+      const gateway = new GatewayTestSupport({ inner: luScriptedGateway(['done']) });
+      const result = await luRun(fake, gateway);
+      const final = fake.screenshotOptions.find(isFinal)!;
+      expect(final).not.toHaveProperty('fullPage');
+      expect(final).not.toHaveProperty('clip');
+      expect(result.finalScreenshot).toBeDefined();
+    });
   });
 
   it('sends no image in any step request', async () => {

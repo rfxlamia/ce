@@ -203,6 +203,14 @@ jobs:
         if: env.HAS_KEY == 'true'
         run: npm run build --workspace @ce/site
 
+      # The footer links to ./evidence/latest/, which only pages.yml fills in
+      # after the build. Without it, `vite preview` serves the landing page
+      # again through the SPA fallback and the relative link nests on every
+      # click (issue #64). Write the same placeholder pages.yml falls back to.
+      - name: Add evidence placeholder
+        if: env.HAS_KEY == 'true'
+        run: bash apps/site/scripts/write-evidence-placeholder.sh apps/site/dist/evidence/latest
+
       - name: Run CE
         if: env.HAS_KEY == 'true'
         uses: ./
