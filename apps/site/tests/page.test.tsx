@@ -224,4 +224,10 @@ describe('latest report link (R13.4)', () => {
     const link = within(footer).getByRole('link', { name: 'Latest CE report' });
     expect(link.getAttribute('href')).toBe('./evidence/latest/');
   });
+
+  it('says where the latest report comes from', () => {
+    render(<App />);
+    const footer = screen.getByRole('contentinfo');
+    expect(within(footer).getByText('The report comes from the latest CE run on main.')).toBeTruthy();
+  });
 });
