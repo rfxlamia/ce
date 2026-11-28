@@ -13,6 +13,7 @@ import {
   makeTempDir,
   pickFreePort,
   startPreview,
+  vitePreviewCommand,
 } from './demo-app.testsupport.js';
 import {
   TargetConfigError,
@@ -113,7 +114,7 @@ describe('Target_Manager against the Demo_App', () => {
 
       const handle = await open({
         url,
-        start: `npx --no-install vite preview --outDir ${buildDir} --port ${port} --strictPort`,
+        start: vitePreviewCommand(buildDir, port),
         cwd: DEMO_APP_DIR,
         env: baseEnv(),
         runDir,
@@ -171,7 +172,7 @@ describe('Target_Manager against the Demo_App', () => {
 
       const error = await openTarget({
         url: server.url,
-        start: `npx --no-install vite preview --outDir ${buildDir} --port ${port} --strictPort`,
+        start: vitePreviewCommand(buildDir, port),
         cwd: DEMO_APP_DIR,
         env: baseEnv(),
         spawn: rec.spawn,

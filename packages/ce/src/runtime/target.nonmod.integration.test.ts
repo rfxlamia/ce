@@ -12,6 +12,7 @@ import {
   isPortClosed,
   makeTempDir,
   pickFreePort,
+  vitePreviewCommand,
 } from './demo-app.testsupport.js';
 import { openTarget } from './target.js';
 
@@ -69,7 +70,7 @@ describe('Target_Manager does not modify examples/demo-app', () => {
 
       const handle = await openTarget({
         url: `http://localhost:${port}/`,
-        start: `npx --no-install vite preview --outDir ${outDir} --port ${port} --strictPort`,
+        start: vitePreviewCommand(outDir, port),
         ready: { timeout: '60s' },
         cwd: DEMO_APP_DIR,
         env: { ...process.env },

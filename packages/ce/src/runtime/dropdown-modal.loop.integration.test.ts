@@ -5,7 +5,7 @@
 // is answered by question id through the `GatewayTestSupport` wrapper. No Jev call, no API key.
 //
 // Regenerating the recordings after a Demo_App or decision-request change:
-//   CE_RECORD_FIXTURES=1 npx vitest run src/runtime/dropdown-modal.loop.test.ts
+//   CE_RECORD_FIXTURES=1 npx vitest run src/runtime/dropdown-modal.loop.integration.test.ts
 // Recording uses a scripted decider (below) and rewrites the fixture; a normal run only replays.
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -26,6 +26,7 @@ import {
   buildDemoApp,
   makeTempDir,
   pickFreePort,
+  vitePreviewCommand,
 } from './demo-app.testsupport.js';
 import { GatewayTestSupport, type FinalImageAnswer } from './gateway.testsupport.js';
 import { runLoop, type LoopResult } from './loop.js';
@@ -163,7 +164,7 @@ beforeAll(async () => {
   delete env['TYPESAFE_API_KEY'];
   target = await openTarget({
     url: `http://localhost:${port}/`,
-    start: `npx --no-install vite preview --outDir ${outDir} --port ${port} --strictPort`,
+    start: vitePreviewCommand(outDir, port),
     cwd: DEMO_APP_DIR,
     env,
   });

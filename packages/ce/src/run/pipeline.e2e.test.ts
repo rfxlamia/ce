@@ -6,7 +6,7 @@
 
 import { existsSync } from 'node:fs';
 import { readdir, readFile, writeFile } from 'node:fs/promises';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { SURFACE_LABELS } from '../jev/catalog.js';
@@ -20,6 +20,7 @@ import {
   buildDemoApp,
   makeTempDir,
   pickFreePort,
+  vitePreviewCommand,
 } from '../runtime/demo-app.testsupport.js';
 import { GatewayTestSupport } from '../runtime/gateway.testsupport.js';
 import { run } from './pipeline.js';
@@ -31,7 +32,6 @@ const NOW = new Date('2026-01-02T03:04:05.678Z');
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const FIXTURE_PATH = join(HERE, '..', 'jev', 'fixtures', 'runtime-dropdown-modal.recordings.json');
-const VITE_BIN = resolve(HERE, '../../../../node_modules/vite/bin/vite.js');
 
 /** Same changed files as the loop scenarios of task 11.1, so the recordings match. */
 const CHANGE_FILES = [
@@ -102,7 +102,7 @@ beforeAll(async () => {
   await buildDemoApp(outDir);
   const port = await pickFreePort();
   const q = (s: string): string => JSON.stringify(s);
-  const start = `node ${q(VITE_BIN)} preview ${q(DEMO_APP_DIR)} --outDir ${q(outDir)} --port ${port} --strictPort`;
+  const start = vitePreviewCommand(outDir, port);
   await writeFile(
     join(cwd, 'ce.yml'),
     ['target:', `  url: http://localhost:${port}/`, `  start: ${q(start)}`, '  ready:', '    timeout: 60s', ''].join('\n'),
