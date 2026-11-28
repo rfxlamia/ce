@@ -51,6 +51,17 @@ export interface PlaywrightScreenshotOptions {
   animations?: 'disabled' | 'allow';
   mask?: readonly PlaywrightLocator[];
   timeout?: number;
+  /** Capture the whole scrollable page instead of the viewport. */
+  fullPage?: boolean;
+  /** Rectangle to keep, in page coordinates when `fullPage` is set. */
+  clip?: PlaywrightClip;
+}
+
+export interface PlaywrightClip {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
 }
 
 export interface PlaywrightPage {

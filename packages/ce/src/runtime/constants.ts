@@ -8,6 +8,13 @@ export { MAX_NEXT_ACTION_OPTIONS } from '../jev/catalog.js';
 /** State_Reached_DOM probability that counts as "reached". Not configurable in v0. */
 export const REACHED_THRESHOLD = 0.7;
 
+/**
+ * Tallest final screenshot, in CSS pixels. The final screenshot covers the full page so a
+ * Subject below the fold is visible to the Final_Image_Request (issue #64); a taller page is
+ * truncated at the bottom to keep the image within the publish byte cap.
+ */
+export const FINAL_SCREENSHOT_MAX_HEIGHT = 6000;
+
 /** Upper bound of one settle wait, in milliseconds. */
 export const SETTLE_TIMEOUT_MS = 3000;
 

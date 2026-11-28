@@ -99395,6 +99395,13 @@ var SNAPSHOT_SCRIPT = String.raw`(() => {
   return out;
 })()`;
 
+// packages/ce/src/runtime/capture.ts
+var PAGE_SIZE_SCRIPT = String.raw`(() => {
+  const root = document.documentElement;
+  const body = document.body;
+  return [window.innerWidth, Math.max(root ? root.scrollHeight : 0, body ? body.scrollHeight : 0)];
+})()`;
+
 // packages/ce/src/runtime/loop.ts
 var STOPPED = Symbol("loop-stopped");
 
