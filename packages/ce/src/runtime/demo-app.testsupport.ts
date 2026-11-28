@@ -5,9 +5,10 @@
 
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { mkdtemp, rm } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /** Absolute path of examples/demo-app (this file lives in packages/ce/src/runtime). */
@@ -15,6 +16,28 @@ export const DEMO_APP_DIR = resolve(
   fileURLToPath(new URL('.', import.meta.url)),
   '../../../../examples/demo-app',
 );
+
+/**
+ * Absolute path of the vite CLI used by the Demo_App, resolved the way the app
+ * itself resolves it. Tests run it with `process.execPath` instead of through
+ * `npx`, which would keep an extra npm process (~80-100 MB) alive per server.
+ */
+export const VITE_BIN = join(
+  dirname(createRequire(join(DEMO_APP_DIR, 'package.json')).resolve('vite/package.json')),
+  'bin',
+  'vite.js',
+);
+
+/**
+ * Shell command line that serves a built Demo_App `outDir` on `port` with
+ * `vite preview`, for `start:` strings run through a shell. Arguments are
+ * double-quoted with JSON.stringify; that is safe for the repo path and the
+ * mkdtemp directories used here, but not for paths containing `$` or backticks.
+ */
+export function vitePreviewCommand(outDir: string, port: number): string {
+  const q = (s: string): string => JSON.stringify(s);
+  return `${q(process.execPath)} ${q(VITE_BIN)} preview ${q(DEMO_APP_DIR)} --outDir ${q(outDir)} --port ${port} --strictPort`;
+}
 
 /** Pick a free loopback TCP port at run time. */
 export function pickFreePort(): Promise<number> {
@@ -48,8 +71,8 @@ export function makeTempDir(prefix = 'ce-demo-app-'): Promise<string> {
 export function buildDemoApp(outDir: string): Promise<void> {
   return new Promise((resolveBuild, reject) => {
     const child = spawn(
-      'npx',
-      ['--no-install', 'vite', 'build', '--outDir', outDir, '--emptyOutDir'],
+      process.execPath,
+      [VITE_BIN, 'build', '--outDir', outDir, '--emptyOutDir'],
       { cwd: DEMO_APP_DIR, stdio: ['ignore', 'pipe', 'pipe'], env: process.env },
     );
     let output = '';
@@ -92,8 +115,8 @@ export async function startPreview(
   readyTimeoutMs = 30000,
 ): Promise<DemoServer> {
   const child = spawn(
-    'npx',
-    ['--no-install', 'vite', 'preview', '--outDir', outDir, '--strictPort', '--port', String(port)],
+    process.execPath,
+    [VITE_BIN, 'preview', '--outDir', outDir, '--strictPort', '--port', String(port)],
     { cwd: DEMO_APP_DIR, detached: true, stdio: 'ignore', env: process.env },
   );
   let exited = false;
