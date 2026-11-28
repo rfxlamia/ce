@@ -36,15 +36,26 @@ describe('pages workflow', () => {
   // YAML 1.1 parsers may read `on` as boolean true; the yaml package uses 1.2, but be safe.
   const triggers = wf.on ?? wf[true as unknown as string];
 
-  it('triggers on push to main and workflow_dispatch only, no pull_request', () => {
+  it('triggers on push to main, workflow_dispatch and CE on main, no pull_request', () => {
     expect(triggers.push.branches).toEqual(['main']);
     expect('workflow_dispatch' in triggers).toBe(true);
+    expect(Object.keys(triggers).sort()).toEqual(['push', 'workflow_dispatch', 'workflow_run']);
+    expect(triggers.workflow_run).toEqual({
+      workflows: ['CE'],
+      types: ['completed'],
+      branches: ['main'],
+    });
     expect(Object.keys(triggers)).not.toContain('pull_request');
     expect(Object.keys(triggers)).not.toContain('pull_request_target');
   });
 
-  it('build job has exactly contents: read and pages: read', () => {
-    expect(wf.jobs.build.permissions).toEqual({ contents: 'read', pages: 'read' });
+  // actions: read lets the build job download the latest CE report (R13.4).
+  it('build job has exactly contents: read, pages: read and actions: read', () => {
+    expect(wf.jobs.build.permissions).toEqual({
+      contents: 'read',
+      pages: 'read',
+      actions: 'read',
+    });
   });
 
   it('deploy job has exactly pages: write and id-token: write, needs build', () => {

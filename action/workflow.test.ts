@@ -71,12 +71,55 @@ describe('.github/workflows/ce.yml', () => {
     expect(wf.concurrency?.['cancel-in-progress']).toBe(true);
   });
 
-  it('runs only for same-repository pull requests', () => {
-    const jobs = Object.values(wf.jobs ?? {});
+  it('runs CE only for same-repository pull requests', () => {
+    const jobs = Object.entries(wf.jobs ?? {}).filter(([id]) => id !== 'fork-notice');
     expect(jobs.length).toBeGreaterThan(0);
-    for (const job of jobs) {
+    for (const [, job] of jobs) {
       expect(job.if).toContain('github.event.pull_request.head.repo.full_name == github.repository');
     }
+  });
+
+  it('reports on fork pull requests that CE could not run, without secrets (R13.3)', () => {
+    const job = wf.jobs?.['fork-notice'];
+    expect(job?.if).toContain('github.event.pull_request.head.repo.full_name != github.repository');
+    expect(job?.permissions).toEqual({});
+    const text = JSON.stringify(job);
+    expect(text).not.toMatch(/secrets\./);
+    expect(text).not.toContain('actions/checkout');
+    expect(job?.steps?.some((s) => s.run?.includes('CE could not run (no key on forks)'))).toBe(true);
+    expect(job?.steps?.some((s) => s.run?.includes('$GITHUB_STEP_SUMMARY'))).toBe(true);
+  });
+
+  it('never uses pull_request_target', () => {
+    expect(wf.on).not.toHaveProperty('pull_request_target');
+  });
+
+  describe('site job (R13.2)', () => {
+    const job = wf.jobs?.site;
+    const ceStep = job?.steps?.find((s) => s.uses === './');
+
+    it('also runs on push to main for apps/site/**', () => {
+      expect(wf.on).toHaveProperty('push', { branches: ['main'], paths: ['apps/site/**'] });
+      expect(job?.if).toContain("github.event_name == 'push'");
+      expect(job?.if).toContain("needs.changes.outputs.site == 'true'");
+      // always() would survive cancel-in-progress; !cancelled() does not.
+      expect(job?.if).toMatch(/^!cancelled\(\)/);
+      expect(job?.if).not.toContain('always()');
+    });
+
+    it('builds the site and runs the local Action against vite preview', () => {
+      const names = (job?.steps ?? []).map((s) => s.run ?? '');
+      expect(names).toContain('npm run build --workspace @ce/site');
+      expect(ceStep?.with?.['target-start']).toContain('npm run preview --workspace @ce/site');
+      // The built HTML references /ce/assets/*; preview must serve under the same base.
+      expect(ceStep?.with?.['target-start']).toContain('--base /ce/');
+      expect(ceStep?.with?.['target-url']).toBe('http://127.0.0.1:4173/ce/');
+      expect(ceStep?.env?.OPENROUTER_API_KEY).toBe('${{ secrets.OPENROUTER_API_KEY }}');
+    });
+
+    it('uploads a fixed artifact name on main for the Pages report', () => {
+      expect(ceStep?.with?.['artifact-name']).toContain("'ce-site-main'");
+    });
   });
 
   it('runs the local Action with OPENROUTER_API_KEY from secrets through env', () => {
