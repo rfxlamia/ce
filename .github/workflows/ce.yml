@@ -1,31 +1,66 @@
 name: CE
 
-# Dogfooding: runs the Action from this checkout on pull requests and lets it
-# post one CE comment. Separate from ci.yml and not a required check.
+# Dogfooding (R13): runs the Action from this checkout and lets it post one CE
+# comment. Separate from ci.yml and not a required check.
+#
+# The CE comment has one fixed marker, so a pull request gets one CE job:
+# `site` when it touches apps/site/**, otherwise `evidence` (the demo app).
+# A push to main that touches apps/site/** runs `site` and uploads the bundle
+# as `ce-site-main`, which pages.yml publishes at /evidence/latest/.
+# A fork pull request runs only `fork-notice`: no secret reaches it.
 on:
   pull_request:
+  push:
+    branches: [main]
+    paths: ['apps/site/**']
 
 permissions:
   contents: write
   pull-requests: write
 
 # One CE run per pull request; a newer push supersedes the running one so the
-# comment holds the newest result.
+# comment holds the newest result. On main, a newer push supersedes too.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
-  evidence:
-    name: evidence
-    # A fork pull request has no access to the secret. Never run on the
-    # evidence branch, so publishing cannot start a loop.
+  # A fork pull request gets no secrets, so CE cannot run there (R13.3). The
+  # CE jobs skip forks through their condition; this job says so instead of
+  # staying silent. It checks out nothing and reads no secret.
+  fork-notice:
+    name: evidence (fork)
     if: >-
-      github.event.pull_request.head.repo.full_name == github.repository
+      github.event_name == 'pull_request'
+      && github.event.pull_request.head.repo.full_name != github.repository
       && github.head_ref != 'ce-evidence'
       && github.base_ref != 'ce-evidence'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Report that CE did not run
+        run: |
+          {
+            echo '## CE could not run (no key on forks)'
+            echo
+            echo 'This pull request comes from a fork. GitHub does not pass secrets such as OPENROUTER_API_KEY to fork pull requests, so CE did not run and produced no Evidence. A maintainer can run CE from a branch in this repository.'
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo '::warning title=CE did not run::CE could not run (no key on forks).'
+
+  changes:
+    name: changes
+    if: >-
+      github.event_name == 'pull_request'
+      && github.event.pull_request.head.repo.full_name == github.repository
+      && github.head_ref != 'ce-evidence'
+      && github.base_ref != 'ce-evidence'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      site: ${{ steps.diff.outputs.site }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -33,7 +68,58 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - name: Detect apps/site changes
+        id: diff
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          # Capture first: under pipefail, `grep -q` exiting early could make a
+          # piped `git diff` fail with SIGPIPE and read as "no site change".
+          changed="$(git diff --name-only "$BASE_SHA...$HEAD_SHA")"
+          if printf '%s\n' "$changed" | grep -q '^apps/site/'; then
+            echo "site=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "site=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  evidence:
+    name: evidence (demo app)
+    needs: changes
+    # Same-repository pull requests only (fork-notice covers forks). Never run
+    # on the evidence branch, so publishing cannot start a loop.
+    if: >-
+      github.event_name == 'pull_request'
+      && github.event.pull_request.head.repo.full_name == github.repository
+      && needs.changes.outputs.site != 'true'
+      && github.head_ref != 'ce-evidence'
+      && github.base_ref != 'ce-evidence'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # A boolean only; the key itself is passed to the CE step alone. False
+      # when the secret is unset or withheld (Dependabot pull requests).
+      HAS_KEY: ${{ secrets.OPENROUTER_API_KEY != '' }}
+    steps:
+      - name: Report missing key
+        if: env.HAS_KEY != 'true'
+        run: |
+          {
+            echo '## CE could not run (no key)'
+            echo
+            echo 'OPENROUTER_API_KEY is not available to this run (the secret is unset, or withheld as for Dependabot pull requests), so CE did not run and produced no Evidence.'
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo '::warning title=CE did not run::CE could not run: OPENROUTER_API_KEY is not available to this run.'
+
+      - name: Checkout
+        if: env.HAS_KEY == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
       - name: Set up Node.js
+        if: env.HAS_KEY == 'true'
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '24.x'
@@ -42,9 +128,11 @@ jobs:
       # The Action does not install the repository's dependencies. The demo
       # app needs vite, which `npm ci` installs through the workspaces.
       - name: Install dependencies
+        if: env.HAS_KEY == 'true'
         run: npm ci
 
       - name: Run CE
+        if: env.HAS_KEY == 'true'
         uses: ./
         env:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
@@ -56,3 +144,76 @@ jobs:
           target-start: npm run dev --workspace @ce/demo-app -- --host 127.0.0.1 --port 5173 --strictPort
           target-url: http://127.0.0.1:5173
           target-ready-path: /
+
+  site:
+    name: evidence (site)
+    needs: changes
+    # `changes` is skipped on push, so `always()` lets this job still run there;
+    # on a pull request it runs only when `changes` succeeded and saw apps/site.
+    if: >-
+      always()
+      && (
+        (github.event_name == 'push' && github.ref == 'refs/heads/main')
+        || (
+          github.event_name == 'pull_request'
+          && github.event.pull_request.head.repo.full_name == github.repository
+          && needs.changes.result == 'success'
+          && needs.changes.outputs.site == 'true'
+          && github.head_ref != 'ce-evidence'
+          && github.base_ref != 'ce-evidence'
+        )
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      HAS_KEY: ${{ secrets.OPENROUTER_API_KEY != '' }}
+    steps:
+      - name: Report missing key
+        if: env.HAS_KEY != 'true'
+        run: |
+          {
+            echo '## CE could not run (no key)'
+            echo
+            echo 'OPENROUTER_API_KEY is not available to this run (the secret is unset, or withheld as for Dependabot pull requests), so CE did not run and produced no Evidence.'
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo '::warning title=CE did not run::CE could not run: OPENROUTER_API_KEY is not available to this run.'
+
+      - name: Checkout
+        if: env.HAS_KEY == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Node.js
+        if: env.HAS_KEY == 'true'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24.x'
+          cache: npm
+
+      - name: Install dependencies
+        if: env.HAS_KEY == 'true'
+        run: npm ci
+
+      # vite.config.ts builds with base /ce/, as deployed on Pages.
+      - name: Build site
+        if: env.HAS_KEY == 'true'
+        run: npm run build --workspace @ce/site
+
+      - name: Run CE
+        if: env.HAS_KEY == 'true'
+        uses: ./
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+        with:
+          # `vite preview` serves the built site under its base path /ce/.
+          target-start: npm run preview --workspace @ce/site -- --host 127.0.0.1 --port 4173 --strictPort
+          target-url: http://127.0.0.1:4173/ce/
+          target-ready-path: /
+          # The base ref comes from the event payload (pull request base, or
+          # `before` on push), so no `base` input is set.
+          context-include: apps/site/**
+          publish: ${{ github.event_name == 'pull_request' && 'branch' || 'none' }}
+          # A fixed name on main so pages.yml can find the latest bundle.
+          artifact-name: ${{ github.event_name == 'push' && 'ce-site-main' || '' }}

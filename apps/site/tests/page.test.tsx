@@ -216,3 +216,12 @@ describe('Sample report (Req 6)', () => {
     expect(t).not.toMatch(/(api[_-]?key|secret|token|password)\s*[:=]/i);
   });
 });
+
+describe('latest report link (R13.4)', () => {
+  it('links to the latest CE report published with the site', () => {
+    render(<App />);
+    const footer = screen.getByRole('contentinfo');
+    const link = within(footer).getByRole('link', { name: 'Latest CE report' });
+    expect(link.getAttribute('href')).toBe('./evidence/latest/');
+  });
+});

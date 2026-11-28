@@ -8,6 +8,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  # Redeploy once CE has produced a new report for the site on main (ce.yml).
+  workflow_run:
+    workflows: [CE]
+    types: [completed]
+    branches: [main]
 
 concurrency:
   group: pages
@@ -15,11 +20,18 @@ concurrency:
 
 jobs:
   build:
+    # From workflow_run, only a successful CE run for a push to main counts.
+    if: >-
+      github.event_name != 'workflow_run'
+      || (github.event.workflow_run.event == 'push'
+          && github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: read
       pages: read
+      # Lists CE runs and downloads the `ce-site-main` artifact.
+      actions: read
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -40,6 +52,36 @@ jobs:
 
       - name: Build site
         run: npm run build --workspace @ce/site
+
+      # Publishes the latest CE bundle for the site from main at
+      # /evidence/latest/ (R13.4). A missing or expired artifact never fails the
+      # deploy: a placeholder page is written instead.
+      - name: Add latest CE report
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          DEST: apps/site/dist/evidence/latest
+        run: |
+          mkdir -p "$DEST"
+          # Newest first; a successful run can lack the artifact (no key, or
+          # expired), so try a few before falling back.
+          ids="$(gh run list --workflow ce.yml --branch main --event push --status success \
+            --limit 10 --json databaseId --jq '.[].databaseId' || true)"
+          found=''
+          for id in $ids; do
+            if gh run download "$id" --name ce-site-main --dir "$DEST" && [ -f "$DEST/report.html" ]; then
+              found="$id"
+              break
+            fi
+            rm -rf "$DEST" && mkdir -p "$DEST"
+          done
+          if [ -n "$found" ]; then
+            echo "Published CE report from run $found."
+            printf '%s\n' '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=report.html"><title>Latest CE report</title><a href="report.html">Latest CE report</a>' > "$DEST/index.html"
+          else
+            echo "::notice::No CE report from main is available; publishing a placeholder."
+            printf '%s\n' '<!doctype html><meta charset="utf-8"><title>Latest CE report</title><p>No CE report from main is available yet.</p>' > "$DEST/index.html"
+          fi
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0

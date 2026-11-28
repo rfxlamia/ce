@@ -62,6 +62,9 @@ export function App() {
           </p>
         </section>
       </main>
+      <footer>
+        <a href="./evidence/latest/">Latest CE report</a>
+      </footer>
       <ConfigModal />
     </>
   );
