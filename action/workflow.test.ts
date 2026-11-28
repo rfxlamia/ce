@@ -102,6 +102,9 @@ describe('.github/workflows/ce.yml', () => {
       expect(wf.on).toHaveProperty('push', { branches: ['main'], paths: ['apps/site/**'] });
       expect(job?.if).toContain("github.event_name == 'push'");
       expect(job?.if).toContain("needs.changes.outputs.site == 'true'");
+      // always() would survive cancel-in-progress; !cancelled() does not.
+      expect(job?.if).toMatch(/^!cancelled\(\)/);
+      expect(job?.if).not.toContain('always()');
     });
 
     it('builds the site and runs the local Action against vite preview', () => {

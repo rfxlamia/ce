@@ -148,10 +148,12 @@ jobs:
   site:
     name: evidence (site)
     needs: changes
-    # `changes` is skipped on push, so `always()` lets this job still run there;
-    # on a pull request it runs only when `changes` succeeded and saw apps/site.
+    # `changes` is skipped on push, so `!cancelled()` lets this job still run
+    # there; on a pull request it runs only when `changes` succeeded and saw
+    # apps/site. Not `always()`: that stays true on cancellation, so a
+    # superseded run would keep going and could overwrite the newer comment.
     if: >-
-      always()
+      !cancelled()
       && (
         (github.event_name == 'push' && github.ref == 'refs/heads/main')
         || (
