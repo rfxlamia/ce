@@ -37451,6 +37451,24 @@ function createSdkTransport(config2) {
   };
 }
 
+// packages/ce/src/jev/limits.ts
+var JEV_IMAGE_MAX_SIDE = 1536;
+var PNG_SIGNATURE = [137, 80, 78, 71, 13, 10, 26, 10];
+var IHDR = [73, 72, 68, 82];
+function pngDimensions(bytes) {
+  if (bytes.length < 24) return void 0;
+  if (!PNG_SIGNATURE.every((b, i) => bytes[i] === b)) return void 0;
+  if (!IHDR.every((b, i) => bytes[12 + i] === b)) return void 0;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const width = view.getUint32(16);
+  const height = view.getUint32(20);
+  if (width === 0 || height === 0) return void 0;
+  return { width, height };
+}
+function fitsJevImage(size) {
+  return Math.max(size.width, size.height) <= JEV_IMAGE_MAX_SIDE;
+}
+
 // packages/ce/src/jev/transport-json.ts
 var JsonTransportError = class extends Error {
   kind;
@@ -37529,6 +37547,12 @@ function createJsonTransport(config2) {
         if (format === null) {
           throw new JevImageError("invalid_image", {
             message: "Jev image request failed: invalid_image (not a PNG or JPEG)"
+          });
+        }
+        const size = format === "png" ? pngDimensions(bytes) : void 0;
+        if (size !== void 0 && !fitsJevImage(size)) {
+          throw new JevImageError("invalid_image", {
+            message: `Jev image request failed: invalid_image (${size.width}x${size.height} exceeds the longest side of ${JEV_IMAGE_MAX_SIDE})`
           });
         }
         assets[reference] = {
@@ -38229,7 +38253,7 @@ import path6 from "node:path";
 
 // packages/ce/src/runtime/constants.ts
 var REACHED_THRESHOLD = 0.7;
-var FINAL_SCREENSHOT_MAX_HEIGHT = 6e3;
+var FINAL_SCREENSHOT_MAX_HEIGHT = 3072;
 var SETTLE_TIMEOUT_MS = 3e3;
 var FINAL_RESERVE_CAP_MS = 1e4;
 var FINAL_RESERVE_FRACTION = 0.2;
@@ -39172,6 +39196,7 @@ function resolveRoutes(routes, targetOrigin) {
 }
 async function runLoop(input2) {
   const { page, gateway, claim: claim2, changeTerms, targetOrigin, routes, fixtures, maxSteps, timeBudgetMs, runDir } = input2;
+  const { resizeImage } = input2;
   const clock = input2.clock ?? defaultClock;
   const playwrightDefault = input2.playwrightDefaultTimeoutMs ?? DEFAULT_PLAYWRIGHT_TIMEOUT_MS;
   const fixtureValues = Object.values(fixtures);
@@ -39298,6 +39323,26 @@ async function runLoop(input2) {
       throw fail(cause);
     }
   };
+  const jevImageBytes = async (bytes) => {
+    const size = pngDimensions(bytes);
+    if (size === void 0 || fitsJevImage(size) || resizeImage === void 0) return bytes;
+    const budget2 = Math.max(0, remainingMs());
+    if (budget2 <= 0) return bytes;
+    let timer;
+    const expired = new Promise((resolve2) => {
+      timer = setTimeout(() => resolve2(void 0), budget2);
+      timer.unref?.();
+    });
+    try {
+      const pending = resizeImage(bytes, JEV_IMAGE_MAX_SIDE, budget2).catch(() => void 0);
+      const resized = await Promise.race([pending, expired]);
+      if (resized === void 0) return bytes;
+      const resizedSize = pngDimensions(resized);
+      return resizedSize !== void 0 && fitsJevImage(resizedSize) ? resized : bytes;
+    } finally {
+      clearTimeout(timer);
+    }
+  };
   const finalImageRequest = async (bytes) => {
     const abort = new AbortController();
     const timer = setTimeout(() => abort.abort(new LoopDeadlineReason()), Math.max(0, remainingMs()));
@@ -39347,7 +39392,7 @@ async function runLoop(input2) {
     const captured = await finalCapture();
     if (captured === void 0) return result;
     result.finalScreenshot = captured.relative;
-    const image2 = await finalImageRequest(captured.bytes);
+    const image2 = await finalImageRequest(await jevImageBytes(captured.bytes));
     if (!image2.ok) {
       result.finalImageError = image2.error;
       return result;
@@ -39486,6 +39531,63 @@ async function runLoop(input2) {
     clearTimeout(deadlineTimer);
     input2.signal?.removeEventListener("abort", onOuterAbort);
     dispose();
+  }
+}
+
+// packages/ce/src/runtime/resize.ts
+function fitWithin(size, maxSide) {
+  const longest = Math.max(size.width, size.height);
+  if (longest <= maxSide) return { ...size };
+  const scaled = (side) => Math.max(1, Math.min(maxSide, Math.round(side * maxSide / longest)));
+  return size.width >= size.height ? { width: maxSide, height: scaled(size.height) } : { width: scaled(size.width), height: maxSide };
+}
+function resizeScript(base643, width, height) {
+  return String.raw`(async () => {
+    const img = new Image();
+    img.src = 'data:image/png;base64,' + ${JSON.stringify(base643)};
+    await img.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = ${width};
+    canvas.height = ${height};
+    const ctx = canvas.getContext('2d');
+    if (ctx === null) return null;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, 0, 0, ${width}, ${height});
+    const url = canvas.toDataURL('image/png');
+    const comma = url.indexOf(',');
+    return comma < 0 ? null : url.slice(comma + 1);
+  })()`;
+}
+async function resizePngInBrowser(openPage, png, maxSide, timeoutMs) {
+  const size = pngDimensions(png);
+  if (size === void 0 || timeoutMs <= 0) return void 0;
+  const target = fitWithin(size, maxSide);
+  let page;
+  let timer;
+  const expired = new Promise((resolve2) => {
+    timer = setTimeout(() => resolve2(void 0), timeoutMs);
+    timer.unref?.();
+  });
+  const work = (async () => {
+    page = await openPage();
+    const script = resizeScript(Buffer.from(png).toString("base64"), target.width, target.height);
+    const base643 = await page.evaluate(script);
+    if (typeof base643 !== "string" || base643.length === 0) return void 0;
+    const out = new Uint8Array(Buffer.from(base643, "base64"));
+    const outSize = pngDimensions(out);
+    if (outSize === void 0 || outSize.width !== target.width || outSize.height !== target.height) {
+      return void 0;
+    }
+    return out;
+  })().catch(() => void 0);
+  try {
+    return await Promise.race([work, expired]);
+  } finally {
+    clearTimeout(timer);
+    const close = () => void page?.close().catch(() => void 0);
+    close();
+    void work.finally(close);
   }
 }
 
@@ -40206,7 +40308,14 @@ async function defaultLaunchBrowser(options) {
   const browser = await chromium.launch({ headless: true });
   return {
     newPage: async () => await browser.newPage({ viewport: options.viewport }),
-    close: () => browser.close()
+    close: () => browser.close(),
+    // A separate blank page, so the Subject page is never touched.
+    resizePng: (png, maxSide, timeoutMs) => resizePngInBrowser(
+      async () => await browser.newPage(),
+      png,
+      maxSide,
+      timeoutMs
+    )
   };
 }
 function createBrowserCapability(deps) {
@@ -40254,6 +40363,10 @@ function createBrowserCapability(deps) {
         };
         if (signal !== void 0) loopInput.signal = signal;
         if (deps.clock !== void 0) loopInput.clock = deps.clock;
+        const launched = browser;
+        if (launched.resizePng !== void 0) {
+          loopInput.resizeImage = (png, maxSide, timeoutMs) => launched.resizePng(png, maxSide, timeoutMs);
+        }
         const loopResult = await runLoop(loopInput);
         await onLoopResult({ loopResult, selectedClaim: selected, runDir });
         return mapLoopResultToRuntimeResult({

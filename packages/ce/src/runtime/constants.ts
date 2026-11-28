@@ -11,9 +11,11 @@ export const REACHED_THRESHOLD = 0.7;
 /**
  * Tallest final screenshot, in CSS pixels. The final screenshot covers the full page so a
  * Subject below the fold is visible to the Final_Image_Request (issue #64); a taller page is
- * truncated at the bottom to keep the image within the publish byte cap.
+ * truncated at the bottom. The image sent to Jev is downscaled to `JEV_IMAGE_MAX_SIDE` (1536),
+ * so this cap keeps the scale factor at 0.5 or more (640 px wide at a 1280 px viewport;
+ * 640x1536 was measured as accepted and readable).
  */
-export const FINAL_SCREENSHOT_MAX_HEIGHT = 6000;
+export const FINAL_SCREENSHOT_MAX_HEIGHT = 3072;
 
 /** Upper bound of one settle wait, in milliseconds. */
 export const SETTLE_TIMEOUT_MS = 3000;

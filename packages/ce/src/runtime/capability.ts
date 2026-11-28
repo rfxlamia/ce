@@ -18,6 +18,7 @@ import type { RuntimeTrace } from '../evidence/trace.js';
 import { runLoop, type LoopClock, type LoopResult, type RunLoopInput, type StepLogEntry } from './loop.js';
 import { createRedactor } from './observe.js';
 import type { PlaywrightPage } from './playwright-types.js';
+import { resizePngInBrowser } from './resize.js';
 import { targetOptionsFromConfig, type TargetHandle, type TargetOptions } from './target.js';
 
 /** The one Claim the loop works on, or the Change text when no Claim was identified. */
@@ -150,6 +151,11 @@ export function describeAction(step: StepLogEntry, redact: (text: string) => str
 export interface BrowserLike {
   newPage(): Promise<PlaywrightPage>;
   close(): Promise<void>;
+  /**
+   * Optional: downscales a PNG so its longest side is at most `maxSide` (issue #64). Returns
+   * `undefined` on failure or after `timeoutMs`. Without it, the final image is sent as is.
+   */
+  resizePng?(png: Uint8Array, maxSide: number, timeoutMs: number): Promise<Uint8Array | undefined>;
 }
 
 export interface BrowserCapabilityDeps {
@@ -175,6 +181,14 @@ async function defaultLaunchBrowser(options: {
   return {
     newPage: async () => (await browser.newPage({ viewport: options.viewport })) as unknown as PlaywrightPage,
     close: () => browser.close(),
+    // A separate blank page, so the Subject page is never touched.
+    resizePng: (png, maxSide, timeoutMs) =>
+      resizePngInBrowser(
+        async () => (await browser.newPage()) as unknown as PlaywrightPage,
+        png,
+        maxSide,
+        timeoutMs,
+      ),
   };
 }
 
@@ -229,6 +243,10 @@ export function createBrowserCapability(deps: BrowserCapabilityDeps): Capability
         };
         if (signal !== undefined) loopInput.signal = signal;
         if (deps.clock !== undefined) loopInput.clock = deps.clock;
+        const launched = browser;
+        if (launched.resizePng !== undefined) {
+          loopInput.resizeImage = (png, maxSide, timeoutMs) => launched.resizePng!(png, maxSide, timeoutMs);
+        }
         const loopResult = await runLoop(loopInput);
 
         await onLoopResult({ loopResult, selectedClaim: selected, runDir });

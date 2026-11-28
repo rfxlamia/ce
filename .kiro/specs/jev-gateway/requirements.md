@@ -102,6 +102,7 @@ Out of scope: the CE run pipeline and `outcome/resolve.ts` (the gateway never de
 5. THE JSON_Transport SHALL determine `format` from the magic bytes of the image: `png` for `89 50 4E 47`, `jpeg` for `FF D8 FF`.
 6. IF the image bytes match neither magic number, THEN THE JSON_Transport SHALL raise a JevImageError with reason `invalid_image` and SHALL NOT send any network request.
 7. FOR ALL Jev_Requests with a set of questions, THE JSON_Transport body SHALL contain exactly the question names of the request (serialization property).
+8. IF a PNG image carries a full PNG signature and IHDR chunk whose longest side exceeds `JEV_IMAGE_MAX_SIDE` (1536 px, `jev/limits.ts`), THEN THE JSON_Transport SHALL raise a JevImageError with reason `invalid_image` and SHALL NOT send any network request. Jev on OpenRouter (`typesafe/jev-1.14-20261014`) answers HTTP 400 "Invalid image dimensions." above that side, measured on 2026-11-29 (issue #64); the `typesafe` provider was not measured and the same limit applies. A PNG whose dimensions cannot be read is checked by Jev only.
 
 ### Requirement 3: JSON transport
 
