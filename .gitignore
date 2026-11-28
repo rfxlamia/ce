@@ -20,7 +20,10 @@ dist/
 .agent/
 .worktree/
 .worktrees/
-.claude/
+# Shared Claude Code config is tracked; local settings, agents and skills are not.
+.claude/*
+!.claude/settings.json
+!.claude/hooks/
 .pi/
 .agents/
 skills-lock.json
