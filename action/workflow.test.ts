@@ -108,6 +108,8 @@ describe('.github/workflows/ce.yml', () => {
       const names = (job?.steps ?? []).map((s) => s.run ?? '');
       expect(names).toContain('npm run build --workspace @ce/site');
       expect(ceStep?.with?.['target-start']).toContain('npm run preview --workspace @ce/site');
+      // The built HTML references /ce/assets/*; preview must serve under the same base.
+      expect(ceStep?.with?.['target-start']).toContain('--base /ce/');
       expect(ceStep?.with?.['target-url']).toBe('http://127.0.0.1:4173/ce/');
       expect(ceStep?.env?.OPENROUTER_API_KEY).toBe('${{ secrets.OPENROUTER_API_KEY }}');
     });

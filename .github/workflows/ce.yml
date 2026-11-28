@@ -207,8 +207,10 @@ jobs:
         env:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
         with:
-          # `vite preview` serves the built site under its base path /ce/.
-          target-start: npm run preview --workspace @ce/site -- --host 127.0.0.1 --port 4173 --strictPort
+          # vite.config.ts sets base /ce/ only for `build`; `vite preview` runs
+          # as `serve` and would use base /, so /ce/assets/* would 404 and the
+          # page would stay blank. Pass the base explicitly.
+          target-start: npm run preview --workspace @ce/site -- --host 127.0.0.1 --port 4173 --strictPort --base /ce/
           target-url: http://127.0.0.1:4173/ce/
           target-ready-path: /
           # The base ref comes from the event payload (pull request base, or
