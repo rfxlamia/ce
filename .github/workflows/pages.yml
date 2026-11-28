@@ -80,7 +80,7 @@ jobs:
             printf '%s\n' '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=report.html"><title>Latest CE report</title><a href="report.html">Latest CE report</a>' > "$DEST/index.html"
           else
             echo "::notice::No CE report from main is available; publishing a placeholder."
-            printf '%s\n' '<!doctype html><meta charset="utf-8"><title>Latest CE report</title><p>No CE report from main is available yet.</p>' > "$DEST/index.html"
+            bash apps/site/scripts/write-evidence-placeholder.sh "$DEST"
           fi
 
       - name: Upload Pages artifact
