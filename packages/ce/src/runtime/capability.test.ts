@@ -21,6 +21,8 @@ import { GatewayTestSupport } from './gateway.testsupport.js';
 import type { LoopResult } from './loop.js';
 import type { ActionableElementSnapshot } from './observe.js';
 import type { PlaywrightPage } from './playwright-types.js';
+import { JEV_IMAGE_MAX_SIDE } from '../jev/limits.js';
+import { pngHeader } from '../jev/limits.testsupport.js';
 import type { TargetHandle, TargetOptions } from './target.js';
 
 // Unit tests for the Browser_Capability (task 10.6).
@@ -36,7 +38,7 @@ const snapshots: ActionableElementSnapshot[] = [
   { tag: 'button', role: 'button', name: 'Alpha', visible: true, enabled: true, cssPath: 'html > body > button:nth-of-type(1)', id: 'alpha' },
 ];
 
-function fakePage(): PlaywrightPage {
+function fakePage(finalPng?: Uint8Array): PlaywrightPage {
   const locator = {
     count: async () => 1,
     click: async () => undefined,
@@ -53,7 +55,8 @@ function fakePage(): PlaywrightPage {
     goto: async () => undefined,
     evaluate: async () => snapshots,
     screenshot: async (opts?: { path?: string }) => {
-      const bytes = new Uint8Array([137, 80, 78, 71]);
+      const isFinal = (opts?.path ?? '').endsWith('-final.png');
+      const bytes = isFinal && finalPng !== undefined ? finalPng : new Uint8Array([137, 80, 78, 71]);
       if (opts?.path !== undefined) {
         const { writeFile } = await import('node:fs/promises');
         await writeFile(opts.path, bytes);
@@ -239,6 +242,21 @@ describe('createBrowserCapability', () => {
       .catch(() => undefined);
     expect(target.stopped).toBe(1);
     expect(browser.closed).toBe(1);
+  });
+
+  it('passes the browser resizer to the loop, which downscales an oversized final image (issue #64)', async () => {
+    const calls: Array<{ maxSide: number; size: number }> = [];
+    const withResizer = {
+      ...fakeBrowser(),
+      newPage: async () => fakePage(pngHeader(1280, 1967)),
+      resizePng: async (png: Uint8Array, maxSide: number) => {
+        calls.push({ maxSide, size: png.length });
+        return pngHeader(999, maxSide);
+      },
+    } satisfies BrowserLike;
+    launchBrowser.mockResolvedValueOnce(withResizer);
+    await capability().run(input());
+    expect(calls).toEqual([{ maxSide: JEV_IMAGE_MAX_SIDE, size: 33 }]);
   });
 
   it('stops the target when the browser fails to launch', async () => {

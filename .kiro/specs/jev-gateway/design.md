@@ -165,7 +165,7 @@ export interface JsonTransport {
 export function createJsonTransport(config: { baseURL: string; apiKey: string; requestedModel: string; fetch?: Fetch }): JsonTransport;
 ```
 
-`send` detects each asset's format from its magic bytes (`89 50 4E 47` → `png`, `FF D8 FF` → `jpeg`; neither → throws `JevImageError('invalid_image')` without a network call, Requirement 2 criterion 6), serializes `{ model, state, questions, assets }`, and `POST`s to `` `${baseURL}/v1/systemone` `` with `Content-Type: application/json` and `Authorization: Bearer ${apiKey}`, adding `TypeSafe-Danger-Zone-Images: true` only when `options.dangerZoneHeader` is explicitly true (used only by the direct-provider probe of Requirement 17; the production gateway never sets it for `openrouter`, Requirement 3 criterion 5). A non-2xx response raises a sanitized error (status + truncated body text, no key/Authorization/body-with-secrets) that `gateway.ts` classifies into a `JevImageError` reason using the status-to-reason table of Requirement 6 criteria 4–9 and 17. `JsonTransport` is the only module permitted to call `fetch` for Jev (Requirement 13 criterion 2); it uses the global `fetch` unless a `fetch` function is injected for tests.
+`send` detects each asset's format from its magic bytes (`89 50 4E 47` → `png`, `FF D8 FF` → `jpeg`; neither → throws `JevImageError('invalid_image')` without a network call, Requirement 2 criterion 6; a PNG whose IHDR longest side exceeds `JEV_IMAGE_MAX_SIDE` from `jev/limits.ts` also throws `JevImageError('invalid_image')` without a network call, Requirement 2 criterion 8), serializes `{ model, state, questions, assets }`, and `POST`s to `` `${baseURL}/v1/systemone` `` with `Content-Type: application/json` and `Authorization: Bearer ${apiKey}`, adding `TypeSafe-Danger-Zone-Images: true` only when `options.dangerZoneHeader` is explicitly true (used only by the direct-provider probe of Requirement 17; the production gateway never sets it for `openrouter`, Requirement 3 criterion 5). A non-2xx response raises a sanitized error (status + truncated body text, no key/Authorization/body-with-secrets) that `gateway.ts` classifies into a `JevImageError` reason using the status-to-reason table of Requirement 6 criteria 4–9 and 17. `JsonTransport` is the only module permitted to call `fetch` for Jev (Requirement 13 criterion 2); it uses the global `fetch` unless a `fetch` function is injected for tests.
 
 ### `jev/gateway.ts` — `JevGateway`, `HybridJevGateway`, `createJevGateway`
 
@@ -438,7 +438,7 @@ For any `Jev_Request` with 1 to N named questions, the chosen transport is invok
 
 ### Property 3: Image format detection from magic bytes is total and correct
 
-For any byte array, `JsonTransport` detects `png` when the array starts with `89 50 4E 47`, detects `jpeg` when it starts with `FF D8 FF`, and raises `JevImageError('invalid_image')` without any network call for every other prefix; exactly one of these three outcomes occurs for any input.
+For any byte array, `JsonTransport` detects `png` when the array starts with `89 50 4E 47`, detects `jpeg` when it starts with `FF D8 FF`, and raises `JevImageError('invalid_image')` without any network call for every other prefix; exactly one of these three outcomes occurs for any input. (The size check of Requirement 2 criterion 8 runs after detection; it can only turn a detected `png` with a readable oversized IHDR into `invalid_image`.)
 
 **Validates: Requirements 2.5, 2.6**
 

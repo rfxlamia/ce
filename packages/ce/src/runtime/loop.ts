@@ -17,6 +17,7 @@ import { StageError } from '../errors.js';
 import { finalImageQuestions } from '../jev/catalog.js';
 import { JevImageError, type JevImageErrorReason } from '../jev/errors.js';
 import type { JevGateway, Jev_Response } from '../jev/gateway.js';
+import { JEV_IMAGE_MAX_SIDE, fitsJevImage, pngDimensions } from '../jev/limits.js';
 import {
   type EventLogEntry,
   maskTargetsFor,
@@ -97,6 +98,12 @@ export interface RunLoopInput {
   clock?: LoopClock;
   /** Playwright's default call timeout. Default 30 000 ms. */
   playwrightDefaultTimeoutMs?: number;
+  /**
+   * Downscales a PNG so its longest side is at most `maxSide`, within `timeoutMs`; `undefined`
+   * when it cannot. Used only for the bytes of the Final_Image_Request (issue #64). Without it,
+   * an oversize final screenshot is sent as is and the gateway rejects it locally.
+   */
+  resizeImage?: (png: Uint8Array, maxSide: number, timeoutMs: number) => Promise<Uint8Array | undefined>;
 }
 
 /** `signal.reason` of the loop's own deadline abort; lets callers tell it from an outside abort. */
@@ -239,6 +246,7 @@ function resolveRoutes(routes: readonly string[], targetOrigin: string): string[
 
 export async function runLoop(input: RunLoopInput): Promise<LoopResult> {
   const { page, gateway, claim, changeTerms, targetOrigin, routes, fixtures, maxSteps, timeBudgetMs, runDir } = input;
+  const { resizeImage } = input;
   const clock = input.clock ?? defaultClock;
   const playwrightDefault = input.playwrightDefaultTimeoutMs ?? DEFAULT_PLAYWRIGHT_TIMEOUT_MS;
   const fixtureValues = Object.values(fixtures);
@@ -397,6 +405,34 @@ export async function runLoop(input: RunLoopInput): Promise<LoopResult> {
   };
 
   /**
+   * The bytes sent with the Final_Image_Request. A final screenshot whose longest side exceeds
+   * the Jev image limit is downscaled by `resizeImage` (the stored file keeps full size; the
+   * Subject_Box is normalized, so it still applies). When there is no resizer, it fails, times
+   * out at the Time_Budget, or returns bytes that still do not fit, the original bytes are sent
+   * and the gateway rejects them locally (`invalid_image`), so Text_Signals decide (10.6).
+   */
+  const jevImageBytes = async (bytes: Uint8Array): Promise<Uint8Array> => {
+    const size = pngDimensions(bytes);
+    if (size === undefined || fitsJevImage(size) || resizeImage === undefined) return bytes;
+    const budget = Math.max(0, remainingMs());
+    if (budget <= 0) return bytes;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const expired = new Promise<undefined>((resolve) => {
+      timer = setTimeout(() => resolve(undefined), budget);
+      timer.unref?.();
+    });
+    try {
+      const pending = resizeImage(bytes, JEV_IMAGE_MAX_SIDE, budget).catch(() => undefined);
+      const resized = await Promise.race([pending, expired]);
+      if (resized === undefined) return bytes;
+      const resizedSize = pngDimensions(resized);
+      return resizedSize !== undefined && fitsJevImage(resizedSize) ? resized : bytes;
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+
+  /**
    * One Final_Image_Request (`state_reached` + `locate_subject`) with an AbortSignal that fires at
    * the Time_Budget (Requirement 10.11). Never used for the steps, never sent twice.
    */
@@ -457,7 +493,7 @@ export async function runLoop(input: RunLoopInput): Promise<LoopResult> {
     if (captured === undefined) return result; // no screenshot, no image request (10.9)
     result.finalScreenshot = captured.relative;
 
-    const image = await finalImageRequest(captured.bytes);
+    const image = await finalImageRequest(await jevImageBytes(captured.bytes));
     if (!image.ok) {
       result.finalImageError = image.error; // Text_Signals decide; Box stays absent (10.6, 10.7)
       return result;

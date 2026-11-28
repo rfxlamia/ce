@@ -1,15 +1,24 @@
-import { access, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { access, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { StageError } from '../errors.js';
 import type { AskOptions, JevGateway, Jev_Response } from '../jev/gateway.js';
 import type { Jev_Request } from '../jev/types.js';
+import { finalImageQuestions } from '../jev/catalog.js';
+import { JEV_IMAGE_MAX_SIDE, pngDimensions } from '../jev/limits.js';
+import { pngHeader } from '../jev/limits.testsupport.js';
 import { GatewayTestSupport } from './gateway.testsupport.js';
-import { runLoop, type LoopResult } from './loop.js';
+import { runLoop, type LoopResult, type RunLoopInput } from './loop.js';
 import type { ActionableElementSnapshot } from './observe.js';
 import { FINAL_SCREENSHOT_MAX_HEIGHT } from './constants.js';
 import type { PlaywrightPage, PlaywrightScreenshotOptions } from './playwright-types.js';
+
+// Spy on the Final_Image_Request builder to see which PNG bytes go to Jev (pass-through).
+vi.mock('../jev/catalog.js', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../jev/catalog.js')>();
+  return { ...original, finalImageQuestions: vi.fn(original.finalImageQuestions) };
+});
 
 // Unit tests for runLoop (task 8.11). Helpers are private to this file (prefix `lu`).
 // Requirements: 3.8, 5.8, 8.1, 8.5, 8.6, 8.7, 10.2, 10.3, 10.6, 10.9, 12.6, 12.7
@@ -26,6 +35,8 @@ interface LuPageOptions {
   screenshotFailsOn?: number;
   /** `[innerWidth, scrollHeight]` answered to the full-page measure script; otherwise it gets snapshots. */
   pageSize?: [number, number];
+  /** PNG header written for the `*-final.png` capture (real IHDR dimensions). */
+  finalPng?: Uint8Array;
 }
 
 interface LuPage {
@@ -78,7 +89,8 @@ function luFakePage(options: LuPageOptions = {}): LuPage {
       shots += 1;
       screenshotOptions.push(opts ?? {});
       if (options.screenshotFailsOn === shots) throw new Error('disk full');
-      const bytes = new Uint8Array([137, 80, 78, 71]);
+      const isFinal = (opts?.path ?? '').endsWith('-final.png');
+      const bytes = isFinal && options.finalPng !== undefined ? options.finalPng : new Uint8Array([137, 80, 78, 71]);
       if (opts?.path !== undefined) {
         screenshotPaths.push(opts.path);
         await writeFile(opts.path, bytes);
@@ -158,7 +170,7 @@ describe('runLoop unit tests', () => {
   const luRun = (
     fake: LuPage,
     gateway: JevGateway,
-    extra: { maxSteps?: number } = {},
+    extra: { maxSteps?: number; resizeImage?: RunLoopInput['resizeImage'] } = {},
   ): Promise<LoopResult> =>
     runLoop({
       page: fake.page,
@@ -172,6 +184,7 @@ describe('runLoop unit tests', () => {
       timeBudgetMs: 1_000_000,
       runDir,
       clock: luClock(),
+      ...(extra.resizeImage === undefined ? {} : { resizeImage: extra.resizeImage }),
     });
 
   it('registers dialog, download and popup handlers before the first Observation', async () => {
@@ -275,6 +288,95 @@ describe('runLoop unit tests', () => {
       expect(final).not.toHaveProperty('fullPage');
       expect(final).not.toHaveProperty('clip');
       expect(result.finalScreenshot).toBeDefined();
+    });
+  });
+
+  describe('final image fits the Jev image limit (issue #64)', () => {
+    const spy = vi.mocked(finalImageQuestions);
+    beforeEach(() => {
+      // Braces: a returned function would run as a cleanup hook.
+      spy.mockClear();
+    });
+    const sentBytes = (): Uint8Array => {
+      expect(spy).toHaveBeenCalledTimes(1);
+      return spy.mock.calls[0]![1];
+    };
+    const resized = pngHeader(999, JEV_IMAGE_MAX_SIDE);
+
+    it('downscales a final screenshot above the limit and sends the downscaled bytes; the stored file stays full size', async () => {
+      const full = pngHeader(1280, 1967);
+      const fake = luFakePage({ finalPng: full });
+      const gateway = new GatewayTestSupport({ inner: luScriptedGateway(['done']) });
+      const calls: Array<{ maxSide: number; timeoutMs: number }> = [];
+      const result = await luRun(fake, gateway, {
+        resizeImage: async (png, maxSide, timeoutMs) => {
+          expect(pngDimensions(png)).toEqual({ width: 1280, height: 1967 });
+          calls.push({ maxSide, timeoutMs });
+          return resized;
+        },
+      });
+      expect(calls).toHaveLength(1);
+      expect(calls[0]!.maxSide).toBe(JEV_IMAGE_MAX_SIDE);
+      expect(calls[0]!.timeoutMs).toBeGreaterThan(0);
+      expect(sentBytes()).toEqual(resized);
+      const stored = new Uint8Array(await readFile(path.join(runDir, result.finalScreenshot!)));
+      expect(stored).toEqual(full);
+      expect(gateway.finalImageRequests).toHaveLength(1);
+    });
+
+    it('does not resize a final screenshot within the limit', async () => {
+      const small = pngHeader(1280, 800);
+      const fake = luFakePage({ finalPng: small });
+      const gateway = new GatewayTestSupport({ inner: luScriptedGateway(['done']) });
+      let resizeCalls = 0;
+      await luRun(fake, gateway, {
+        resizeImage: async () => {
+          resizeCalls += 1;
+          return resized;
+        },
+      });
+      expect(resizeCalls).toBe(0);
+      expect(sentBytes()).toEqual(small);
+    });
+
+    const fallbacks: Array<{ name: string; resizeImage?: RunLoopInput['resizeImage'] }> = [
+      { name: 'no resizer', resizeImage: undefined },
+      { name: 'the resizer returns undefined', resizeImage: async () => undefined },
+      { name: 'the resizer throws', resizeImage: async () => Promise.reject(new Error('tab crashed')) },
+      { name: 'the resizer returns an image still above the limit', resizeImage: async () => pngHeader(1280, 1600) },
+      { name: 'the resizer returns non-PNG bytes', resizeImage: async () => new Uint8Array([1, 2, 3]) },
+    ];
+    for (const f of fallbacks) {
+      it(`sends the original bytes exactly once when ${f.name}`, async () => {
+        const full = pngHeader(1280, 1967);
+        const fake = luFakePage({ finalPng: full });
+        const gateway = new GatewayTestSupport({ inner: luScriptedGateway(['done']) });
+        const result = await luRun(fake, gateway, f.resizeImage === undefined ? {} : { resizeImage: f.resizeImage });
+        expect(sentBytes()).toEqual(full);
+        expect(gateway.finalImageRequests).toHaveLength(1);
+        expect(result.finalScreenshot).toBeDefined();
+      });
+    }
+
+    it('stops waiting for a resizer that never settles once the time budget runs out', async () => {
+      // Only the timers are fake; luClock keeps time, so the race timer fires when advanced here.
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      try {
+        const full = pngHeader(1280, 1967);
+        const fake = luFakePage({ finalPng: full });
+        const gateway = new GatewayTestSupport({ inner: luScriptedGateway(['done']) });
+        const result = await luRun(fake, gateway, {
+          resizeImage: (_png, _maxSide, timeoutMs) => {
+            vi.advanceTimersByTime(timeoutMs);
+            return new Promise<Uint8Array | undefined>(() => undefined);
+          },
+        });
+        expect(sentBytes()).toEqual(full);
+        expect(gateway.finalImageRequests).toHaveLength(1);
+        expect(result.finalScreenshot).toBeDefined();
+      } finally {
+        vi.useRealTimers();
+      }
     });
   });
 

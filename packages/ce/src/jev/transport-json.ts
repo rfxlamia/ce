@@ -1,6 +1,7 @@
 import { Image } from '@typesafe-ai/sdk';
 import type { TextWithAssets } from '@typesafe-ai/sdk';
 import { JevImageError } from './errors.js';
+import { JEV_IMAGE_MAX_SIDE, fitsJevImage, pngDimensions } from './limits.js';
 import { parseRetryAfterHeaders } from './retry-after.js';
 import type { Jev_Request, RawSystemOneResult } from './types.js';
 
@@ -150,6 +151,13 @@ export function createJsonTransport(config: JsonTransportConfig): JsonTransport 
         if (format === null) {
           throw new JevImageError('invalid_image', {
             message: 'Jev image request failed: invalid_image (not a PNG or JPEG)',
+          });
+        }
+        // Jev rejects an image whose longest side is too large (HTTP 400); fail before sending.
+        const size = format === 'png' ? pngDimensions(bytes) : undefined;
+        if (size !== undefined && !fitsJevImage(size)) {
+          throw new JevImageError('invalid_image', {
+            message: `Jev image request failed: invalid_image (${size.width}x${size.height} exceeds the longest side of ${JEV_IMAGE_MAX_SIDE})`,
           });
         }
         assets[reference] = {

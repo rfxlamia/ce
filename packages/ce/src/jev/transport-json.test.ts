@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { TextWithAssets } from '@typesafe-ai/sdk';
 import { finalImageQuestions } from './catalog.js';
+import { JevImageError } from './errors.js';
+import { JEV_IMAGE_MAX_SIDE } from './limits.js';
+import { pngHeader } from './limits.testsupport.js';
 import { createJsonTransport, JsonTransportError } from './transport-json.js';
 import type { JsonFetch } from './transport-json.js';
 
@@ -199,5 +202,26 @@ describe('JSON transport HTTP 400 on multipart', () => {
     expect(dump).not.toContain(Buffer.from(PNG).toString('base64'));
     expect(dump).not.toContain('secret claim text');
     expect(dump).not.toContain('data_base64');
+  });
+});
+
+describe('JSON transport image size check (issue #64)', () => {
+  it('rejects a PNG whose longest side exceeds JEV_IMAGE_MAX_SIDE before any network call', async () => {
+    const { fetch, calls } = capturingFetch();
+    const error = await makeTransport(fetch)
+      .send(finalImageQuestions('claim', pngHeader(1280, JEV_IMAGE_MAX_SIDE + 1)), { timeoutMs: 5000 })
+      .catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(JevImageError);
+    expect((error as JevImageError).reason).toBe('invalid_image');
+    expect((error as JevImageError).message).toContain(`${JEV_IMAGE_MAX_SIDE}`);
+    expect(calls).toHaveLength(0);
+  });
+
+  it('sends a PNG whose longest side is exactly JEV_IMAGE_MAX_SIDE', async () => {
+    const { fetch, calls } = capturingFetch();
+    await makeTransport(fetch).send(finalImageQuestions('claim', pngHeader(999, JEV_IMAGE_MAX_SIDE)), {
+      timeoutMs: 5000,
+    });
+    expect(calls).toHaveLength(1);
   });
 });
