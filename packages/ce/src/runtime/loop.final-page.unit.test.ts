@@ -173,7 +173,7 @@ describe('final image page', () => {
       ],
     });
     const step = lastStep(result);
-    expect(result.finalPage).toEqual({ step: 0, reason: 'return-failed' });
+    expect(result.finalPage).toEqual({ step, reason: 'return-failed' });
     expect(result.finalScreenshot).toBe(`step-${step}-final.png`);
     expect(gateway.finalImageRequests).toHaveLength(1);
     expect(result.eventLog.filter((entry) => entry.kind === 'refusal')).toEqual([
@@ -194,7 +194,7 @@ describe('final image page', () => {
       ],
     });
     const step = lastStep(result);
-    expect(result.finalPage).toEqual({ step: 0, reason: 'return-failed' });
+    expect(result.finalPage).toEqual({ step, reason: 'return-failed' });
     expect(result.finalScreenshot).toBe(`step-${step}-final.png`);
     expect(gateway.finalImageRequests).toHaveLength(1);
     expect(result.eventLog.filter((entry) => entry.kind === 'refusal')).toEqual([

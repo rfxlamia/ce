@@ -77,8 +77,8 @@ export interface LoopResult {
   /** Distinct returned model ids of the decide calls and the final image call, in order of first appearance. */
   modelIds: string[];
   /**
-   * Which page the final screenshot shows. `step` is 0 when the loop tried to return to
-   * the start page. The file name stays `step-<last>-final.png`. Absent when the loop
+   * Which page the final screenshot shows. `step` is 0 when the loop returned to the start
+   * page (`start-page`, `return-mismatch`); after `return-failed` it is the last step. The file name stays `step-<last>-final.png`. Absent when the loop
    * threw before `finish`.
    */
   finalPage?: {
@@ -573,7 +573,8 @@ export async function runLoop(input: RunLoopInput): Promise<LoopResult> {
       const replayed = await replayStart();
       if (replayed === 'stopped') skipCapture = true;
       else {
-        finalPage.step = 0;
+        // A failed reload leaves the last page loaded, so the screenshot still shows that step.
+        if (replayed !== 'return-failed') finalPage.step = 0;
         finalPage.reason = replayed;
       }
     }

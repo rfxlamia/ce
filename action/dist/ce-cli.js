@@ -39683,7 +39683,7 @@ async function runLoop(input2) {
       const replayed = await replayStart();
       if (replayed === "stopped") skipCapture = true;
       else {
-        finalPage.step = 0;
+        if (replayed !== "return-failed") finalPage.step = 0;
         finalPage.reason = replayed;
       }
     }

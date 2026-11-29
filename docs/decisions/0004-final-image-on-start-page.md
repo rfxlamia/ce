@@ -25,7 +25,7 @@ The reload uses the same origin guard as a decided `goto`. If it times out or th
 
 After a reload that succeeds, the loop compares the new DOM digest with step 0's. An equal digest is `start-page`. A different digest is `return-mismatch`: the screenshot is still taken there, and the record says the page may not be the one step 0 saw.
 
-`run.json` `runtime.finalPage` is `{ step, reason }`. `reason` is `last`, `start-page`, `return-mismatch`, or `return-failed`. `step` is 0 for the three return reasons, otherwise the last observation's step. The file stays `step-<last>-final.png`. No new Jev request is sent, and no question text changes. The raw start URL stays in loop memory. It is not added to the published result.
+`run.json` `runtime.finalPage` is `{ step, reason }`. `reason` is `last`, `start-page`, `return-mismatch`, or `return-failed`. `step` is 0 for `start-page` and `return-mismatch`, otherwise the last observation's step (including `return-failed`, where the reload failed and the last page is still loaded). The file stays `step-<last>-final.png`. No new Jev request is sent, and no question text changes. The raw start URL stays in loop memory. It is not added to the published result.
 
 ### Divergence from the Kiro spec `observe-decide-execute-loop`
 
