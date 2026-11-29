@@ -113,6 +113,9 @@ export function mapLoopResultToRuntimeResult(input: MapLoopResultInput): Runtime
     modelIds: [...loopResult.modelIds],
   };
   if (loopResult.finalScreenshot !== undefined) trace.finalScreenshot = loopResult.finalScreenshot;
+  if (loopResult.finalPage !== undefined) {
+    trace.finalPage = { step: loopResult.finalPage.step, reason: loopResult.finalPage.reason };
+  }
   if (loopResult.finalImageModel !== undefined) trace.finalImageModel = loopResult.finalImageModel;
   if (loopResult.finalImageError !== undefined) trace.finalImageError = loopResult.finalImageError;
   if (loopResult.subjectBox !== undefined) trace.finalBox = { ...loopResult.subjectBox };

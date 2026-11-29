@@ -146,7 +146,11 @@ function evidenced(): Variant<typeof EVIDENCED_O> {
       box: { x: 0.2, y: 0.3, width: 0.6, height: 0.4 },
       signals: { stateReachedDom: 0.84, stateReached: 0.9 },
     },
-    runtime: { stopReason: 'done', selectedClaim: { status: 'identified', id: 'c1' } },
+    runtime: {
+      stopReason: 'done',
+      selectedClaim: { status: 'identified', id: 'c1' },
+      finalPage: { step: 0, reason: 'start-page' },
+    },
     finalState: 'reached',
     error: null,
     artifacts: [

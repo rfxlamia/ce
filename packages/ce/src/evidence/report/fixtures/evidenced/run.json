@@ -247,6 +247,10 @@
     "selectedClaim": {
       "status": "identified",
       "id": "c1"
+    },
+    "finalPage": {
+      "step": 0,
+      "reason": "start-page"
     }
   },
   "finalState": "reached",

@@ -36088,8 +36088,18 @@ function fromTrace(trace, subject, claim2) {
         stateReached: trace.finalSignals?.stateReached ?? null
       }
     },
-    runtime: { stopReason: trace.stopReason, selectedClaim: selectedClaimRecord(claim2) }
+    runtime: runtimeRecord(trace, claim2)
   };
+}
+function runtimeRecord(trace, claim2) {
+  const runtime = {
+    stopReason: trace.stopReason,
+    selectedClaim: selectedClaimRecord(claim2)
+  };
+  if (trace.finalPage !== void 0) {
+    runtime.finalPage = { step: trace.finalPage.step, reason: trace.finalPage.reason };
+  }
+  return runtime;
 }
 function fromEvidenceSummary(result) {
   return {
@@ -36399,9 +36409,14 @@ var SelectedClaimRecord = external_exports.discriminatedUnion("status", [
   external_exports.strictObject({ status: external_exports.literal("identified"), id: external_exports.string() }),
   external_exports.strictObject({ status: external_exports.literal("not_identified") })
 ]);
+var FinalPageRecord = external_exports.strictObject({
+  step: external_exports.number().int().nonnegative(),
+  reason: external_exports.enum(["last", "start-page", "return-mismatch", "return-failed"])
+});
 var RuntimeRecord = external_exports.strictObject({
   stopReason: StopReasonSchema,
-  selectedClaim: SelectedClaimRecord
+  selectedClaim: SelectedClaimRecord,
+  finalPage: FinalPageRecord.optional()
 });
 var ContextRecord = external_exports.strictObject({
   change: external_exports.strictObject({
@@ -39438,6 +39453,10 @@ async function runLoop(input2) {
   const routeUrls = resolveRoutes(routes, targetOrigin);
   let currentStep = 0;
   let lastDomText;
+  let step0Score;
+  let lastScore;
+  let lastDecidedStep;
+  let start;
   const stateReachedHits = [];
   let endedWithDone = false;
   const onEvent = (entry2) => {
@@ -39597,6 +39616,54 @@ async function runLoop(input2) {
       clearTimeout(timer);
     }
   };
+  const pageUrl = () => {
+    try {
+      if (page.isClosed()) return void 0;
+      return page.url();
+    } catch {
+      return void 0;
+    }
+  };
+  const replayStart = async () => {
+    const saved = start;
+    if (saved === void 0) return "return-failed";
+    try {
+      const guarded = await guard(
+        withOriginGuard(page, targetOrigin, async () => {
+          await page.goto(saved.rawUrl, { timeout: callTimeout() });
+        })
+      );
+      if (guarded === STOPPED) return "stopped";
+      if (guarded.blockedOrigin !== void 0) {
+        onEvent({ step: currentStep, kind: "refusal", detail: "final page: return to step 0 failed" });
+        return "return-failed";
+      }
+    } catch (cause) {
+      if (isTimeoutError(cause)) {
+        onEvent({ step: currentStep, kind: "refusal", detail: "final page: return to step 0 failed" });
+        return "return-failed";
+      }
+      throw fail(cause);
+    }
+    await settle2();
+    try {
+      const digest = (await observeRaw(currentStep)).domDigest;
+      return digest === saved.digest ? "start-page" : "return-mismatch";
+    } catch (cause) {
+      throw fail(cause);
+    }
+  };
+  const shouldReplay = (stopReason) => {
+    if (stopReason === "reached" || stopReason === "aborted") return false;
+    if (loopAbort.signal.aborted) return false;
+    if (remainingMs() <= 0) return false;
+    if (step0Score === void 0 || lastScore === void 0 || start === void 0) return false;
+    if (lastDecidedStep !== currentStep) return false;
+    if (!(lastScore < step0Score)) return false;
+    const url2 = pageUrl();
+    if (url2 === void 0 || url2 === start.rawUrl) return false;
+    return isSameOrigin(url2, targetOrigin);
+  };
   const finish = async (stopReason) => {
     const textReached = stateReachedHits.length > 0 || endedWithDone;
     const finalSignals = {};
@@ -39610,6 +39677,18 @@ async function runLoop(input2) {
       stopReason,
       modelIds
     };
+    const finalPage = { step: currentStep, reason: "last" };
+    let skipCapture = false;
+    if (shouldReplay(stopReason)) {
+      const replayed = await replayStart();
+      if (replayed === "stopped") skipCapture = true;
+      else {
+        if (replayed !== "return-failed") finalPage.step = 0;
+        finalPage.reason = replayed;
+      }
+    }
+    result.finalPage = finalPage;
+    if (skipCapture) return result;
     const captured = await finalCapture();
     if (captured === void 0) return result;
     result.finalScreenshot = captured.relative;
@@ -39636,6 +39715,7 @@ async function runLoop(input2) {
     try {
       const raw = await observeRaw(0);
       observation = { ...raw, navigation: withRoutes(raw.navigation), screenshot: "" };
+      start = { rawUrl: page.url(), digest: observation.domDigest };
     } catch (cause) {
       throw fail(cause);
     }
@@ -39673,6 +39753,9 @@ async function runLoop(input2) {
         lastDomText = stateReachedDom;
         if (stateReachedDom >= REACHED_THRESHOLD) stateReachedHits.push(stateReachedDom);
       }
+      if (currentStep === 0) step0Score = stateReachedDom;
+      lastScore = stateReachedDom;
+      lastDecidedStep = currentStep;
       if (stateReachedDom !== void 0 && stateReachedDom >= REACHED_THRESHOLD) {
         steps.push({
           observation: publish(observation),
@@ -40499,6 +40582,9 @@ function mapLoopResultToRuntimeResult(input2) {
     modelIds: [...loopResult.modelIds]
   };
   if (loopResult.finalScreenshot !== void 0) trace.finalScreenshot = loopResult.finalScreenshot;
+  if (loopResult.finalPage !== void 0) {
+    trace.finalPage = { step: loopResult.finalPage.step, reason: loopResult.finalPage.reason };
+  }
   if (loopResult.finalImageModel !== void 0) trace.finalImageModel = loopResult.finalImageModel;
   if (loopResult.finalImageError !== void 0) trace.finalImageError = loopResult.finalImageError;
   if (loopResult.subjectBox !== void 0) trace.finalBox = { ...loopResult.subjectBox };

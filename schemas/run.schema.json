@@ -2143,6 +2143,30 @@
                       "additionalProperties": false
                     }
                   ]
+                },
+                "finalPage": {
+                  "type": "object",
+                  "properties": {
+                    "step": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "last",
+                        "start-page",
+                        "return-mismatch",
+                        "return-failed"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "step",
+                    "reason"
+                  ],
+                  "additionalProperties": false
                 }
               },
               "required": [
@@ -4455,6 +4479,30 @@
                       "additionalProperties": false
                     }
                   ]
+                },
+                "finalPage": {
+                  "type": "object",
+                  "properties": {
+                    "step": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "last",
+                        "start-page",
+                        "return-mismatch",
+                        "return-failed"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "step",
+                    "reason"
+                  ],
+                  "additionalProperties": false
                 }
               },
               "required": [

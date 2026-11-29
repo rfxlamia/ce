@@ -241,10 +241,19 @@ const selectedClaim = fc.oneof(
   fc.record({ status: fc.constant('not_identified' as const) }),
 );
 
-const runtime = fc.record({
-  stopReason: fc.constantFrom('done', 'reached', 'give_up', 'max-steps', 'time-budget', 'aborted'),
-  selectedClaim,
+const finalPage = fc.record({
+  step: nat,
+  reason: fc.constantFrom('last' as const, 'start-page' as const, 'return-mismatch' as const, 'return-failed' as const),
 });
+
+const runtime = fc.record(
+  {
+    stopReason: fc.constantFrom('done', 'reached', 'give_up', 'max-steps', 'time-budget', 'aborted'),
+    selectedClaim,
+    finalPage,
+  },
+  { requiredKeys: ['stopReason', 'selectedClaim'] },
+);
 
 const reason = fc.constantFrom(
   'stage-error',
@@ -417,6 +426,7 @@ export const runtimeTraceArb: fc.Arbitrary<RuntimeTrace> = optionalKeys(
     finalSignals: optionalKeys({ stateReachedDom: prob, stateReached: prob }, []),
     stopReason: fc.constantFrom('done', 'reached', 'give_up', 'max-steps', 'time-budget', 'aborted'),
     modelIds: fc.array(text, { maxLength: 3 }),
+    finalPage,
   },
   ['steps', 'eventLog', 'stopReason', 'modelIds'],
 ) as unknown as fc.Arbitrary<RuntimeTrace>;

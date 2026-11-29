@@ -236,8 +236,23 @@ function fromTrace(
         stateReached: trace.finalSignals?.stateReached ?? null,
       },
     },
-    runtime: { stopReason: trace.stopReason, selectedClaim: selectedClaimRecord(claim) },
+    runtime: runtimeRecord(trace, claim),
   };
+}
+
+/** `finalPage` is copied only from a trace. Summary and partial paths never reach here. */
+function runtimeRecord(
+  trace: RuntimeTrace,
+  claim: RuntimeResult['evidence']['claim'],
+): NonNullable<RunRecord['runtime']> {
+  const runtime: NonNullable<RunRecord['runtime']> = {
+    stopReason: trace.stopReason,
+    selectedClaim: selectedClaimRecord(claim),
+  };
+  if (trace.finalPage !== undefined) {
+    runtime.finalPage = { step: trace.finalPage.step, reason: trace.finalPage.reason };
+  }
+  return runtime;
 }
 
 /** Requirement 10.6: no trace, so use the EvidenceSummary with safe placeholders. */
