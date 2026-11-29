@@ -11,10 +11,12 @@ import { SURFACE_LABELS } from '../jev/catalog.js';
 import type { JevGateway, Jev_Response } from '../jev/gateway.js';
 import type { CallLog } from '../jev/log.js';
 import type { Jev_Request } from '../jev/types.js';
+import type { EffectiveConfig } from '../config/schema.js';
 import type { EvidenceSummary, RuntimeResult } from '../outcome/index.js';
 import { resolveOutcome } from '../outcome/index.js';
+import { createBrowserCapability } from '../runtime/capability.js';
 import { createCapabilityRegistry, EMPTY_REGISTRY, selectCapability } from './capabilities.js';
-import { run, runDirName } from './pipeline.js';
+import { run, runDirName, withDefaults } from './pipeline.js';
 import type { CapabilityRegistry, CreateGateway, ResolvedRun, RuntimeHook } from './types.js';
 
 vi.mock('../outcome/index.js', async (importOriginal) => {
@@ -24,6 +26,10 @@ vi.mock('../outcome/index.js', async (importOriginal) => {
 vi.mock('./capabilities.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./capabilities.js')>();
   return { ...actual, selectCapability: vi.fn(actual.selectCapability) };
+});
+vi.mock('../runtime/capability.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../runtime/capability.js')>();
+  return { ...actual, createBrowserCapability: vi.fn(actual.createBrowserCapability) };
 });
 
 const KEY = 'sk-or-fake-key-0123456789abcdef';
@@ -438,5 +444,21 @@ describe('run() report.html step', () => {
     expect(result).toMatchObject({ reportPath: join(dir, 'run.json'), bundleWritten: true });
     expect(readdirSync(dir)).toEqual(['run.json']);
     expect(err.join('')).toBe('report.html was not written (RangeError).\n');
+  });
+});
+
+describe('withDefaults', () => {
+  it('supplies a working makeRedactText factory when no capabilities are injected', () => {
+    const token = '0123456789abcdef0123456789abcdef01234567';
+    const env = { OPENROUTER_API_KEY: token };
+    vi.mocked(createBrowserCapability).mockClear();
+    withDefaults({ cwd: '/tmp', env });
+    expect(createBrowserCapability).toHaveBeenCalledTimes(1);
+    const deps = vi.mocked(createBrowserCapability).mock.calls[0]![0];
+    expect(typeof deps.makeRedactText).toBe('function');
+    const config = { context: { redact: ['ORD-\\d{6}'] } } as EffectiveConfig;
+    const redacted = deps.makeRedactText!(config, env)(`ORD-123456 ${token}`);
+    expect(redacted).not.toContain('ORD-123456');
+    expect(redacted).not.toContain(token);
   });
 });

@@ -29,6 +29,7 @@ import { createBrowserCapability } from '../runtime/capability.js';
 import { LoopStageError } from '../runtime/loop.js';
 import { openTarget } from '../runtime/target.js';
 import { createCapabilityRegistry, EMPTY_REGISTRY, selectCapability } from './capabilities.js';
+import { makeRedactText } from './redact-text.js';
 import { resolveAfterAssessment, wrapStage } from './resolve.js';
 import type {
   CapabilityRegistry,
@@ -58,8 +59,11 @@ export function runDirName(date: Date): string {
   return `run-${date.toISOString().replace(/[:.]/g, '-')}`;
 }
 
-/** The only place that reads process.env, process.cwd(), process.stderr and the clock. */
-function withDefaults(options: RunOptions): RunDefaults {
+/**
+ * The only place that reads process.env, process.cwd(), process.stderr and the clock.
+ * @internal
+ */
+export function withDefaults(options: RunOptions): RunDefaults {
   const cwd = options.cwd ?? process.cwd();
   const env = options.env ?? process.env;
   return {
@@ -70,7 +74,8 @@ function withDefaults(options: RunOptions): RunDefaults {
     createGateway: options.createGateway ?? createJevGateway,
     // Playwright is imported lazily inside the capability, never here.
     capabilities:
-      options.capabilities ?? createCapabilityRegistry([createBrowserCapability({ cwd, env, openTarget })]),
+      options.capabilities ??
+      createCapabilityRegistry([createBrowserCapability({ cwd, env, openTarget, makeRedactText })]),
     now: options.now ?? (() => new Date()),
     stderr: options.stderr ?? process.stderr,
     fs: options.bundleFs ?? fsPromises,
