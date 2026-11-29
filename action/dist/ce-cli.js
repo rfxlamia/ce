@@ -34577,22 +34577,35 @@ var NON_OBSERVABLE_SET = new Set(NON_OBSERVABLE_SURFACES);
 function isNonObservableSurface(surface) {
   return NON_OBSERVABLE_SET.has(surface);
 }
+function flipCapableHits(s, observableThreshold, adequateThreshold, uncertaintyBand) {
+  const roInBand = Math.abs(s.runtimeObservable - observableThreshold) <= uncertaintyBand;
+  const caInBand = Math.abs(s.checksAdequate - adequateThreshold) <= uncertaintyBand;
+  const hits = [];
+  if (roInBand && (s.checksAdequate < adequateThreshold || caInBand)) {
+    hits.push({ subjectId: s.claimId, probability: "runtimeObservable" });
+  }
+  if (caInBand && (s.runtimeObservable >= observableThreshold || roInBand)) {
+    hits.push({ subjectId: s.claimId, probability: "checksAdequate" });
+  }
+  return hits;
+}
 function combine(subjects, settings) {
   const { observableThreshold, adequateThreshold, uncertaintyBand, onUncertain } = settings;
   const probabilityNeeded = (s) => s.runtimeObservable >= observableThreshold && s.checksAdequate < adequateThreshold;
-  const perClaim = subjects.map((s) => {
-    const observableUncertain = Math.abs(s.runtimeObservable - observableThreshold) <= uncertaintyBand;
-    const adequateUncertain = Math.abs(s.checksAdequate - adequateThreshold) <= uncertaintyBand;
-    return {
+  const assessed = subjects.map((s) => {
+    const hits = flipCapableHits(s, observableThreshold, adequateThreshold, uncertaintyBand);
+    const entry2 = {
       claimId: s.claimId,
       runtimeObservable: s.runtimeObservable,
       checksAdequate: s.checksAdequate,
       surface: s.surface,
       surfaceConfidence: s.surfaceConfidence,
       needed: probabilityNeeded(s) && !isNonObservableSurface(s.surface),
-      uncertain: observableUncertain || adequateUncertain
+      uncertain: hits.length > 0
     };
+    return { entry: entry2, hits };
   });
+  const perClaim = assessed.map((a) => a.entry);
   const surfaceSuppressed = [];
   for (const s of subjects) {
     if (probabilityNeeded(s) && isNonObservableSurface(s.surface)) {
@@ -34611,16 +34624,7 @@ function combine(subjects, settings) {
   };
   if (surfaceSuppressed.length > 0) result.surfaceSuppressed = surfaceSuppressed;
   if (decidedBy === "policy") {
-    const inBand = [];
-    for (const s of subjects) {
-      if (Math.abs(s.runtimeObservable - observableThreshold) <= uncertaintyBand) {
-        inBand.push({ subjectId: s.claimId, probability: "runtimeObservable" });
-      }
-      if (Math.abs(s.checksAdequate - adequateThreshold) <= uncertaintyBand) {
-        inBand.push({ subjectId: s.claimId, probability: "checksAdequate" });
-      }
-    }
-    result.policyDecision = { policy: onUncertain, inBand };
+    result.policyDecision = { policy: onUncertain, inBand: assessed.flatMap((a) => a.hits) };
   }
   return result;
 }

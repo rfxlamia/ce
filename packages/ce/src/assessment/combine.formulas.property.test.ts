@@ -37,17 +37,22 @@ function probabilityNeeded(s: SubjectProbabilities, st: AssessmentSettings): boo
 
 const nonObservable = new Set<string>(NON_OBSERVABLE_SURFACES);
 
+/** Closed-band flags only: no `adequate + band` / `observable - band` arithmetic. */
+function flipCapableUncertain(s: SubjectProbabilities, st: AssessmentSettings): boolean {
+  const roInBand = Math.abs(s.runtimeObservable - st.observableThreshold) <= st.uncertaintyBand;
+  const caInBand = Math.abs(s.checksAdequate - st.adequateThreshold) <= st.uncertaintyBand;
+  const flipRO = roInBand && (s.checksAdequate < st.adequateThreshold || caInBand);
+  const flipCA = caInBand && (s.runtimeObservable >= st.observableThreshold || roInBand);
+  return flipRO || flipCA;
+}
+
 function check(subs: SubjectProbabilities[], st: AssessmentSettings): void {
   const r = combine(subs, st);
-  const band = st.uncertaintyBand;
   expect(r.perClaim).toHaveLength(subs.length);
   subs.forEach((s, i) => {
     const c = r.perClaim[i]!;
     expect(c.needed).toBe(probabilityNeeded(s, st) && !nonObservable.has(s.surface));
-    expect(c.uncertain).toBe(
-      Math.abs(s.runtimeObservable - st.observableThreshold) <= band ||
-        Math.abs(s.checksAdequate - st.adequateThreshold) <= band,
-    );
+    expect(c.uncertain).toBe(flipCapableUncertain(s, st));
   });
   const anyNeeded = r.perClaim.some((c) => c.needed);
   const anyUncertain = r.perClaim.some((c) => c.uncertain);
@@ -79,10 +84,14 @@ describe('Combiner decision formulas', () => {
     fc.assert(
       fc.property(subjects, settingsWith(fc.constant(0)), (subs, st) => {
         check(subs, st);
-        // band = 0: uncertain only on exact equality.
+        // band = 0: uncertain iff an exact hit can flip the probability rule.
+        const o = st.observableThreshold;
+        const a = st.adequateThreshold;
         combine(subs, st).perClaim.forEach((c) => {
+          const ro = c.runtimeObservable === o;
+          const ca = c.checksAdequate === a;
           expect(c.uncertain).toBe(
-            c.runtimeObservable === st.observableThreshold || c.checksAdequate === st.adequateThreshold,
+            (ro && (c.checksAdequate < a || ca)) || (ca && (c.runtimeObservable >= o || ro)),
           );
         });
       }),
