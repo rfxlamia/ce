@@ -28,9 +28,11 @@ export type SelectedClaim =
   | { status: 'not_identified'; text: string };
 
 /**
- * Requirement 13 criterion 6. Filters in order: `browser_ui` Claims that are needed, then
- * `browser_ui` Claims, then all Claims. The highest `runtimeObservable` wins; a tie goes to
- * the first Claim in `claims` order. With no Claims, the text of the `change` subject is used.
+ * Requirement 13 criterion 6, ranked by the product in ADR 0005. Filters in order:
+ * `browser_ui` Claims that are needed, then `browser_ui` Claims, then all Claims.
+ * The highest `(probability ?? 1) * runtimeObservable` wins. A missing `perClaim` entry
+ * scores 0. A tie goes to the first Claim in `claims` order. With no Claims, the text
+ * of the `change` subject is used.
  */
 export function selectClaim(claims: readonly Claim[], assessment: Assessment): SelectedClaim {
   if (claims.length === 0) {
@@ -39,7 +41,9 @@ export function selectClaim(claims: readonly Claim[], assessment: Assessment): S
   }
 
   const entryOf = (claim: Claim) => assessment.perClaim.find((p) => p.claimId === claim.id);
-  const observable = (claim: Claim): number => entryOf(claim)?.runtimeObservable ?? 0;
+  // Not named `score`: jev/architecture.test.ts reserves that call for the SDK helper.
+  const selectionScore = (claim: Claim): number =>
+    (claim.probability ?? 1) * (entryOf(claim)?.runtimeObservable ?? 0);
 
   const browser = claims.filter((c) => entryOf(c)?.surface === 'browser_ui');
   const needed = browser.filter((c) => entryOf(c)?.needed === true);
@@ -47,7 +51,7 @@ export function selectClaim(claims: readonly Claim[], assessment: Assessment): S
 
   let best = pool[0] as Claim;
   for (const claim of pool) {
-    if (observable(claim) > observable(best)) best = claim;
+    if (selectionScore(claim) > selectionScore(best)) best = claim;
   }
   return { status: 'identified', claim: best, text: best.text };
 }

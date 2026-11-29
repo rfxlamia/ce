@@ -12,6 +12,7 @@ interface Row {
   surface: Surface;
   needed: boolean;
   observable: number;
+  probability: number | null;
 }
 
 // Few distinct observable values so ties occur often.
@@ -19,14 +20,15 @@ const rowArb: fc.Arbitrary<Row> = fc.record({
   surface: fc.constantFrom(...surfaces),
   needed: fc.boolean(),
   observable: fc.constantFrom(0, 0.25, 0.5, 0.75, 1),
+  probability: fc.constantFrom(null, 0.5, 0.9, 1),
 });
 
 function build(rows: Row[], changeText: string): { claims: Claim[]; assessment: Assessment } {
-  const claims = rows.map((_, i) => ({
+  const claims = rows.map((row, i) => ({
     id: `c${i}`,
     text: `claim ${i}`,
-    probability: 0.9,
-    declared: false,
+    probability: row.probability,
+    declared: row.probability === null,
     provenance: { source: 'description' },
   })) as unknown as Claim[];
   const perClaim: PerClaimAssessment[] = rows.map((r, i) => ({
@@ -50,14 +52,16 @@ function build(rows: Row[], changeText: string): { claims: Claim[]; assessment: 
   return { claims, assessment };
 }
 
-/** Reference model: first index of the maximum observable within the chosen pool. */
+/** Reference model: first index of the maximum score within the chosen pool. */
 function expectedIndex(rows: Row[]): number {
   const all = rows.map((_, i) => i);
   const browser = all.filter((i) => rows[i]!.surface === 'browser_ui');
   const needed = browser.filter((i) => rows[i]!.needed);
   const pool = needed.length > 0 ? needed : browser.length > 0 ? browser : all;
+  // Same expression order as selectClaim: (probability ?? 1) * runtimeObservable.
+  const score = (i: number) => (rows[i]!.probability ?? 1) * rows[i]!.observable;
   let best = pool[0]!;
-  for (const i of pool) if (rows[i]!.observable > rows[best]!.observable) best = i;
+  for (const i of pool) if (score(i) > score(best)) best = i;
   return best;
 }
 
