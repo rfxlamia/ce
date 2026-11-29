@@ -83,4 +83,9 @@ describe('observe text blocks', () => {
     const link = observation.elements.find((element) => element.role === 'link');
     expect(link?.locator).toContain(sentence);
   }, 60000);
+
+  it('AC19: display contents wrapper still yields its text', async () => {
+    const observation = await observeBody('<div style="display:contents"><span>Saved.</span></div>');
+    expect(observation.textBlocks).toEqual(['Saved.']);
+  }, 60000);
 });

@@ -303,7 +303,8 @@ const SNAPSHOT_SCRIPT = String.raw`(() => {
   const ownerOf = (node) => {
     let el = node.parentElement;
     while (el && el !== doc.documentElement) {
-      if (displayOf(el) !== 'inline') return el;
+      const display = displayOf(el);
+      if (display !== 'inline' && display !== 'contents') return el;
       el = el.parentElement;
     }
     return null;
