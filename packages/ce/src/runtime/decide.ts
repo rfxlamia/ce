@@ -234,12 +234,20 @@ export function selectTextBlocks(input: {
 }): string[] {
   // The budget is the length after redaction and before the per-block cut, so a block
   // longer than the remaining room drops itself and every later block (AC7).
+  const seen = new Set<string>();
+  const prepared: { text: string; weight: number }[] = [];
+  for (const block of input.blocks) {
+    const text = sanitizeText(block, { maxLength: PATH_TEXT_LIMIT, fixtureValues: [] });
+    if (seen.has(text)) continue;
+    seen.add(text);
+    prepared.push({ text, weight: block.length });
+  }
   const selected: string[] = [];
   let used = 0;
-  for (const block of input.blocks) {
-    if (used + block.length > TEXT_TOTAL_LIMIT) break;
-    selected.push(sanitizeText(block, { maxLength: PATH_TEXT_LIMIT, fixtureValues: [] }));
-    used += block.length;
+  for (const item of prepared) {
+    if (used + item.weight > TEXT_TOTAL_LIMIT) break;
+    selected.push(item.text);
+    used += item.weight;
   }
   return selected;
 }

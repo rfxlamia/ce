@@ -62,4 +62,10 @@ describe('decision state page text', () => {
       `${'a'.repeat(199)}…`,
     ]);
   });
+
+  it('AC10 drops duplicate blocks', () => {
+    expect(
+      selectTextBlocks({ blocks: ['Saved.', 'Saved.'], changeTerms: new Set(), fixtureValues: [] }),
+    ).toEqual(['Saved.']);
+  });
 });
