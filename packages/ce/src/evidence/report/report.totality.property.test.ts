@@ -25,7 +25,7 @@ function assertTotal(record: RunRecord): void {
 }
 
 const minimalRecord: RunRecord = {
-  schemaVersion: '2',
+  schemaVersion: '3',
   ceVersion: '0.0.0',
   jevModels: [],
   outcome: 'ERROR',

@@ -29,14 +29,19 @@ function claimList(record: RunRecord): string {
   if (record.claims.length === 0) {
     return '<p class="muted no-claim">No claims recorded for this run.</p>';
   }
+  const selectedId =
+    record.runtime?.selectedClaim.status === 'identified' ? record.runtime.selectedClaim.id : undefined;
   const items = record.claims.map((c) => {
     const probability =
       c.probability === null
         ? '<span class="muted claim-declared">declared, no classifier signal</span>'
         : `<span class="tag-signal">${signalLabel()}</span> ${signalBar('Claim signal', c.probability)}`;
+    const selected = selectedId !== undefined && c.id === selectedId;
+    const mark = selected ? ' data-selected="true"' : '';
+    const label = selected ? '<p class="claim-selected">Claim the loop worked on</p>' : '';
     return (
-      `<div class="claim" data-claim-id="${escapeHtml(c.id)}">` +
-      `<h3>${escapeHtml(c.id)}</h3>` +
+      `<div class="claim"${mark} data-claim-id="${escapeHtml(c.id)}">` +
+      `${label}<h3>${escapeHtml(c.id)}</h3>` +
       `<p class="claim-text">${escapeHtml(c.text)}</p>` +
       `${chip(c.provenance)} ${probability}</div>`
     );

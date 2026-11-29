@@ -36015,7 +36015,11 @@ var EMPTY_RUNTIME = {
   finalImage: null,
   runtime: null
 };
-function fromTrace(trace, subject) {
+function selectedClaimRecord(claim2) {
+  if (claim2.status === "identified") return { status: "identified", id: claim2.id };
+  return { status: "not_identified" };
+}
+function fromTrace(trace, subject, claim2) {
   return {
     subject,
     steps: trace.steps.map((s) => ({
@@ -36039,7 +36043,7 @@ function fromTrace(trace, subject) {
         stateReached: trace.finalSignals?.stateReached ?? null
       }
     },
-    runtime: { stopReason: trace.stopReason }
+    runtime: { stopReason: trace.stopReason, selectedClaim: selectedClaimRecord(claim2) }
   };
 }
 function fromEvidenceSummary(result) {
@@ -36110,7 +36114,7 @@ function fromPartial(partial2) {
 function buildRuntimePart(input2) {
   const { runtime, partialTrace } = input2;
   if (runtime !== null) {
-    return runtime.trace === void 0 ? fromEvidenceSummary(runtime) : fromTrace(runtime.trace, runtime.evidence.subject.url);
+    return runtime.trace === void 0 ? fromEvidenceSummary(runtime) : fromTrace(runtime.trace, runtime.evidence.subject.url, runtime.evidence.claim);
   }
   if (partialTrace !== void 0) return fromPartial(partialTrace);
   return EMPTY_RUNTIME;
@@ -36134,7 +36138,7 @@ function buildRunRecord(input2) {
   const assessment = input2.assessment === null ? null : buildAssessment(input2.assessment);
   const claims = !isError || input2.assessment !== null ? buildClaims(input2.claims) : [];
   const record2 = {
-    schemaVersion: "2",
+    schemaVersion: "3",
     ceVersion: input2.ceVersion ?? VERSION2,
     jevModels: dedupInOrder(
       input2.assessment?.record.modelIds,
@@ -36165,7 +36169,7 @@ function buildMinimalRunRecord(input2) {
 function buildValidationFailureRunRecord(input2) {
   const { resolution } = input2;
   const record2 = {
-    schemaVersion: "2",
+    schemaVersion: "3",
     ceVersion: input2.ceVersion ?? VERSION2,
     jevModels: [],
     outcome: resolution.outcome,
@@ -36227,7 +36231,7 @@ var OUTCOMES = ["SKIPPED", "EVIDENCED", "UNSUPPORTED", "ERROR"];
 var V0_SUPPORTED_SURFACES = ["browser_ui"];
 
 // packages/ce/src/evidence/schema.ts
-var SCHEMA_VERSION = "2";
+var SCHEMA_VERSION = "3";
 var [SKIPPED_OUTCOME, EVIDENCED_OUTCOME, UNSUPPORTED_OUTCOME, ERROR_OUTCOME] = OUTCOMES;
 var BundleRelativePath = external_exports.string().regex(/^(?!\/)(?!(?:.*\/)?\.\.(?:\/|$))[^\n]+$/);
 var ARTIFACT_KINDS = ["screenshot", "log", "jev-calls"];
@@ -36346,7 +36350,14 @@ var FinalImage = external_exports.strictObject({
     stateReached: unitSignal
   })
 });
-var RuntimeRecord = external_exports.strictObject({ stopReason: StopReasonSchema });
+var SelectedClaimRecord = external_exports.discriminatedUnion("status", [
+  external_exports.strictObject({ status: external_exports.literal("identified"), id: external_exports.string() }),
+  external_exports.strictObject({ status: external_exports.literal("not_identified") })
+]);
+var RuntimeRecord = external_exports.strictObject({
+  stopReason: StopReasonSchema,
+  selectedClaim: SelectedClaimRecord
+});
 var ContextRecord = external_exports.strictObject({
   change: external_exports.strictObject({
     title: external_exports.string().optional(),
@@ -36749,6 +36760,10 @@ function formatDuration(ms2) {
 function nonEmpty2(text) {
   return typeof text === "string" && text.trim() !== "";
 }
+function selectedClaimText(runtime) {
+  const selected = runtime.selectedClaim;
+  return selected.status === "identified" ? selected.id : "none identified (loop used the Change text)";
+}
 function renderBanner(record2) {
   const title = record2.context?.change.title;
   const lead = [
@@ -36771,6 +36786,7 @@ function renderBanner(record2) {
       lead.push({ label: "Failing fields", html: `<ul class="fields">${items}</ul>` });
     }
   }
+  if (record2.runtime) meta3.push(fact("Selected claim", selectedClaimText(record2.runtime)));
   meta3.push(
     fact("Started", formatStarted(record2.timings.startedAt)),
     fact("Duration", formatDuration(record2.timings.durationMs)),
@@ -36863,7 +36879,8 @@ var SECTION_CSS = [
   // claims
   ".claim{border-bottom:1px solid var(--border);padding:.75rem 0}",
   ".claim-text{margin:.1rem 0 .4rem;max-width:75ch}",
-  ".claim-declared,.no-claim,.context-reduction,.context-null{margin:.4rem 0}",
+  ".claim-declared,.claim-selected,.no-claim,.context-reduction,.context-null{margin:.4rem 0}",
+  ".claim-selected{font-weight:600}",
   ".candidates{margin:.6rem 0}",
   ".candidates .claim:last-child{border-bottom:0}",
   // bars
@@ -37062,9 +37079,13 @@ function claimList(record2) {
   if (record2.claims.length === 0) {
     return '<p class="muted no-claim">No claims recorded for this run.</p>';
   }
+  const selectedId = record2.runtime?.selectedClaim.status === "identified" ? record2.runtime.selectedClaim.id : void 0;
   const items = record2.claims.map((c) => {
     const probability2 = c.probability === null ? '<span class="muted claim-declared">declared, no classifier signal</span>' : `<span class="tag-signal">${signalLabel()}</span> ${signalBar("Claim signal", c.probability)}`;
-    return `<div class="claim" data-claim-id="${escapeHtml(c.id)}"><h3>${escapeHtml(c.id)}</h3><p class="claim-text">${escapeHtml(c.text)}</p>${chip(c.provenance)} ${probability2}</div>`;
+    const selected = selectedId !== void 0 && c.id === selectedId;
+    const mark = selected ? ' data-selected="true"' : "";
+    const label = selected ? '<p class="claim-selected">Claim the loop worked on</p>' : "";
+    return `<div class="claim"${mark} data-claim-id="${escapeHtml(c.id)}">${label}<h3>${escapeHtml(c.id)}</h3><p class="claim-text">${escapeHtml(c.text)}</p>${chip(c.provenance)} ${probability2}</div>`;
   });
   return items.join("");
 }

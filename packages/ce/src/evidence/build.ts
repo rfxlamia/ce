@@ -200,7 +200,19 @@ const EMPTY_RUNTIME: RuntimePart = {
   runtime: null,
 };
 
-function fromTrace(trace: RuntimeTrace, subject: string | null): RuntimePart {
+/** Identified keeps the id only. The claim text already lives in `claims[]`. */
+function selectedClaimRecord(
+  claim: RuntimeResult['evidence']['claim'],
+): NonNullable<RunRecord['runtime']>['selectedClaim'] {
+  if (claim.status === 'identified') return { status: 'identified', id: claim.id };
+  return { status: 'not_identified' };
+}
+
+function fromTrace(
+  trace: RuntimeTrace,
+  subject: string | null,
+  claim: RuntimeResult['evidence']['claim'],
+): RuntimePart {
   return {
     subject,
     steps: trace.steps.map((s) => ({
@@ -224,7 +236,7 @@ function fromTrace(trace: RuntimeTrace, subject: string | null): RuntimePart {
         stateReached: trace.finalSignals?.stateReached ?? null,
       },
     },
-    runtime: { stopReason: trace.stopReason },
+    runtime: { stopReason: trace.stopReason, selectedClaim: selectedClaimRecord(claim) },
   };
 }
 
@@ -306,7 +318,7 @@ function buildRuntimePart(input: BuildRunRecordInput): RuntimePart {
   if (runtime !== null) {
     return runtime.trace === undefined
       ? fromEvidenceSummary(runtime)
-      : fromTrace(runtime.trace, runtime.evidence.subject.url);
+      : fromTrace(runtime.trace, runtime.evidence.subject.url, runtime.evidence.claim);
   }
   if (partialTrace !== undefined) return fromPartial(partialTrace);
   return EMPTY_RUNTIME;
@@ -343,7 +355,7 @@ export function buildRunRecord(input: BuildRunRecordInput): RunRecord {
   const claims = !isError || input.assessment !== null ? buildClaims(input.claims) : [];
 
   const record = {
-    schemaVersion: '2' satisfies typeof SCHEMA_VERSION,
+    schemaVersion: '3' satisfies typeof SCHEMA_VERSION,
     ceVersion: input.ceVersion ?? VERSION,
     jevModels: dedupInOrder(
       input.assessment?.record.modelIds,
@@ -391,7 +403,7 @@ export function buildValidationFailureRunRecord(input: {
 }): RunRecord {
   const { resolution } = input;
   const record = {
-    schemaVersion: '2' satisfies typeof SCHEMA_VERSION,
+    schemaVersion: '3' satisfies typeof SCHEMA_VERSION,
     ceVersion: input.ceVersion ?? VERSION,
     jevModels: [],
     outcome: resolution.outcome,

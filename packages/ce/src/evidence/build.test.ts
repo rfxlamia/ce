@@ -163,7 +163,10 @@ describe('buildRunRecord worked examples', () => {
     expect(r.subject).toBe('http://localhost:3000');
     expect(r.steps).toHaveLength(1);
     expect(r.finalState).toBe('reached');
-    expect(r.runtime).toEqual({ stopReason: 'reached' });
+    expect(r.runtime).toEqual({
+      stopReason: 'reached',
+      selectedClaim: { status: 'identified', id: 'c1' },
+    });
     expect(r.finalImage).toEqual({
       model: 'typesafe/jev-1.14-2026',
       error: null,

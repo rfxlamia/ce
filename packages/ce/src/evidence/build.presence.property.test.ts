@@ -96,7 +96,7 @@ describe('buildRunRecord field presence', () => {
 
         const r = built;
         expect(r.outcome).toBe(input.resolution.outcome);
-        expect(r.schemaVersion).toBe('2');
+        expect(r.schemaVersion).toBe('3');
         expect(Array.isArray(r.jevModels)).toBe(true);
         expect(Array.isArray(r.artifacts)).toBe(true);
         expect(r.timings).toBeDefined();
