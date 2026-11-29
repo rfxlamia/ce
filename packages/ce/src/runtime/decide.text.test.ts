@@ -68,4 +68,21 @@ describe('decision state page text', () => {
       selectTextBlocks({ blocks: ['Saved.', 'Saved.'], changeTerms: new Set(), fixtureValues: [] }),
     ).toEqual(['Saved.']);
   });
+
+  it('AC8 ranks blocks by change terms and keeps equal scores in document order', () => {
+    expect(
+      selectTextBlocks({
+        blocks: ['Welcome.', 'Report ready.'],
+        changeTerms: new Set(['report']),
+        fixtureValues: [],
+      }),
+    ).toEqual(['Report ready.', 'Welcome.']);
+    expect(
+      selectTextBlocks({
+        blocks: ['B.', 'A.'],
+        changeTerms: new Set(['report']),
+        fixtureValues: [],
+      }),
+    ).toEqual(['B.', 'A.']);
+  });
 });
