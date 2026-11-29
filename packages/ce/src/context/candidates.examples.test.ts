@@ -52,9 +52,22 @@ describe('candidate extraction examples', () => {
       10,
     );
     const r = extractCandidates(ctx({ files: [f] }));
+    // Same construct is joined then split, so each whole sentence keeps its own line.
     expect(r.candidates.map((c) => c.text)).toEqual(['- Not a list item.', 'Retries on failure.']);
     expect(r.candidates.map((c) => c.provenance.location)).toEqual(['src/a.ts:12', 'src/a.ts:13']);
     expect(r.candidates.every((c) => c.provenance.provider === 'git')).toBe(true);
+  });
+
+  it('joins wrapped consecutive line comments into one sentence (11.3, ADR 0007)', () => {
+    const f = file(
+      'src/a.ts',
+      ['// The form shows a welcome message', '// after the user saves their profile.'],
+      10,
+    );
+    const r = extractCandidates(ctx({ files: [f] }));
+    expect(r.candidates.map((c) => [c.text, c.provenance.location])).toEqual([
+      ['The form shows a welcome message after the user saves their profile.', 'src/a.ts:10-11'],
+    ]);
   });
 
   it('HTML comment in a Markdown diff is a candidate, in the description it is not (9.9, 9.10)', () => {

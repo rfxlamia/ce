@@ -4,10 +4,11 @@ import { budget, CONTEXT_BUDGET_TOKENS, estimateTokens } from './budget.js';
 import {
   DECLARED_CLAIMS_LOCATION,
   extractCandidates,
+  isCommentCandidate,
   isDeclaredCandidate,
   splitProse,
 } from './candidates.js';
-import type { BudgetedChangeContext, ChangedFile, RawChangeContext } from './types.js';
+import type { BudgetedChangeContext, ChangedFile, Provenance, RawChangeContext } from './types.js';
 
 const gitProv = { provider: 'git' as const };
 
@@ -31,6 +32,24 @@ function file(path: string, added: string[], start = 1): ChangedFile {
   ].join('\n');
   return { path, status: 'added', patch, provenance: gitProv };
 }
+
+type PatchOp = { kind: '+' | '-' | ' '; text: string };
+
+function patchFile(path: string, ops: PatchOp[], newStart = 1, oldStart = 1): ChangedFile {
+  const added = ops.filter((o) => o.kind !== '-').length;
+  const removed = ops.filter((o) => o.kind !== '+').length;
+  const patch = [
+    `diff --git a/${path} b/${path}`,
+    `--- a/${path}`,
+    `+++ b/${path}`,
+    `@@ -${oldStart},${removed} +${newStart},${added} @@`,
+    ...ops.map((o) => `${o.kind}${o.text}`),
+  ].join('\n');
+  return { path, status: 'modified', patch, provenance: gitProv };
+}
+
+const pairs = (c: BudgetedChangeContext): [string, string | undefined][] =>
+  extractCandidates(c).candidates.map((x) => [x.text, x.provenance.location]);
 
 describe('extractCandidates', () => {
   it('orders sources, keeps --claim unsplit and cli provenance on duplicates', () => {
@@ -78,7 +97,7 @@ describe('extractCandidates', () => {
     ]);
   });
 
-  it('extracts comment lines with exact locations and never splits them', () => {
+  it('splits a comment line that holds two sentences and keeps path:line', () => {
     const f = file('src/a.ts', [
       'const x = 1;',
       '// First. Second.',
@@ -89,7 +108,8 @@ describe('extractCandidates', () => {
     ]);
     const r = extractCandidates(ctx({ files: [f] }));
     expect(r.candidates.map((c) => [c.text, c.provenance.location])).toEqual([
-      ['First. Second.', 'src/a.ts:2'],
+      ['First.', 'src/a.ts:2'],
+      ['Second.', 'src/a.ts:2'],
       ['- Not a list item.', 'src/a.ts:4'],
     ]);
   });
@@ -198,6 +218,196 @@ describe('extractCandidates', () => {
       }),
       { numRuns: 100 },
     );
+  });
+});
+
+describe('comment join and non-claim text (issue #54, ADR 0007)', () => {
+  it('joins consecutive // lines into one sentence with a line range', () => {
+    const f = file(
+      'src/form.ts',
+      ['// The form shows a welcome message', '// after the user saves their profile.'],
+      10,
+    );
+    expect(pairs(ctx({ files: [f] }))).toEqual([
+      ['The form shows a welcome message after the user saves their profile.', 'src/form.ts:10-11'],
+    ]);
+  });
+
+  it('splits two sentences across three lines with each sentence’s own range', () => {
+    const f = file(
+      'src/a.ts',
+      ['// First sentence here.', '// Second sentence', '// continues here.'],
+      10,
+    );
+    expect(pairs(ctx({ files: [f] }))).toEqual([
+      ['First sentence here.', 'src/a.ts:10'],
+      ['Second sentence continues here.', 'src/a.ts:11-12'],
+    ]);
+  });
+
+  it('breaks a paragraph on an empty // line', () => {
+    const f = file('src/a.ts', ['// Fixes the cache.', '//', '// Second para.']);
+    expect(pairs(ctx({ files: [f] }))).toEqual([
+      ['Fixes the cache.', 'src/a.ts:1'],
+      ['Second para.', 'src/a.ts:3'],
+    ]);
+  });
+
+  it('does not join comment lines with a gap', () => {
+    const f = file('src/a.ts', ['// Fixes the cache.', 'const x = 1;', '// Second para.'], 10);
+    expect(pairs(ctx({ files: [f] }))).toEqual([
+      ['Fixes the cache.', 'src/a.ts:10'],
+      ['Second para.', 'src/a.ts:12'],
+    ]);
+  });
+
+  it('starts a new paragraph when the later line is a list item', () => {
+    const f = file('src/a.ts', ['// Retries the call.', '// - not a list']);
+    expect(pairs(ctx({ files: [f] }))).toEqual([['Retries the call.', 'src/a.ts:1']]);
+  });
+
+  it('drops a wrapped fragment with no terminal punctuation', () => {
+    const f = file('src/a.ts', ['// The form shows a welcome message', '// after the user saves their profile']);
+    expect(pairs(ctx({ files: [f] }))).toEqual([]);
+  });
+
+  it('still yields no candidate for a comment on a skipped path', () => {
+    const f = file('apps/site/tests/a.test.tsx', [
+      '// The form shows a welcome message',
+      '// after the user saves their profile.',
+    ]);
+    expect(extractCandidates(ctx({ files: [f] })).candidates).toEqual([]);
+  });
+
+  it('does not glue a heading onto the next sentence', () => {
+    const f = file('src/a.ts', ['// Setup', '// Retries the call.']);
+    expect(pairs(ctx({ files: [f] }))).toEqual([['Retries the call.', 'src/a.ts:2']]);
+  });
+
+  it('does not join a // line with a following block comment (different groups)', () => {
+    const f = file('src/a.ts', ['// A.', '/* B. */']);
+    expect(pairs(ctx({ files: [f] }))).toEqual([
+      ['A.', 'src/a.ts:1'],
+      ['B.', 'src/a.ts:2'],
+    ]);
+  });
+
+  it('joins a wrapped /** */ block with * continuation lines', () => {
+    const f = file('src/a.ts', [
+      '/** The form shows a welcome message',
+      ' * after the user saves their profile.',
+      ' */',
+    ]);
+    expect(pairs(ctx({ files: [f] }))).toEqual([
+      ['The form shows a welcome message after the user saves their profile.', 'src/a.ts:1-2'],
+    ]);
+  });
+
+  it('joins a Python docstring wrapped over two lines', () => {
+    const f = file('m.py', ['"""The form shows a welcome message', 'after the user saves their profile.', '"""']);
+    expect(pairs(ctx({ files: [f] }))).toEqual([
+      ['The form shows a welcome message after the user saves their profile.', 'm.py:1-2'],
+    ]);
+  });
+
+  it('uses path:a-c for a sentence over three lines', () => {
+    const f = file('src/a.ts', [
+      '// The form shows',
+      '// a welcome message',
+      '// after the user saves.',
+    ]);
+    expect(pairs(ctx({ files: [f] }))).toEqual([
+      ['The form shows a welcome message after the user saves.', 'src/a.ts:1-3'],
+    ]);
+  });
+
+  it('treats a CRLF patch the same as LF', () => {
+    const lf = file(
+      'src/a.ts',
+      ['// The form shows a welcome message', '// after the user saves their profile.'],
+      10,
+    );
+    const crlf: ChangedFile = { ...lf, patch: lf.patch.replace(/\n/g, '\r\n') };
+    expect(pairs(ctx({ files: [crlf] }))).toEqual(pairs(ctx({ files: [lf] })));
+  });
+
+  it('drops a directive inside a paragraph and breaks there', () => {
+    const f = file('src/a.ts', [
+      '// Fixes the cache.',
+      '// eslint-disable-next-line no-console',
+      '// Second para.',
+    ]);
+    expect(pairs(ctx({ files: [f] }))).toEqual([
+      ['Fixes the cache.', 'src/a.ts:1'],
+      ['Second para.', 'src/a.ts:3'],
+    ]);
+  });
+
+  it('still joins across removed (-) lines whose new-file numbers are consecutive', () => {
+    const f = patchFile(
+      'src/a.ts',
+      [
+        { kind: '+', text: '// The form shows a welcome message' },
+        { kind: '-', text: 'old line' },
+        { kind: '+', text: '// after the user saves their profile.' },
+      ],
+      10,
+      10,
+    );
+    expect(pairs(ctx({ files: [f] }))).toEqual([
+      ['The form shows a welcome message after the user saves their profile.', 'src/a.ts:10-11'],
+    ]);
+  });
+
+  it('does not join across an unchanged context comment line (documented loss)', () => {
+    const f = patchFile(
+      'src/a.ts',
+      [
+        { kind: '+', text: '// The form shows a welcome message' },
+        { kind: ' ', text: '// unchanged context comment' },
+        { kind: '+', text: '// after the user saves their profile.' },
+      ],
+      10,
+      10,
+    );
+    expect(pairs(ctx({ files: [f] }))).toEqual([]);
+  });
+
+  it('keeps a Claims-section item that is punctuation-only', () => {
+    const r = extractCandidates(
+      ctx({
+        description: '## Claims\n- 404.\n',
+        provenance: [{ provider: 'github', location: 'description' }],
+      }),
+    );
+    expect(r.candidates.map((c) => [c.text, c.provenance.location])).toEqual([['404.', DECLARED_CLAIMS_LOCATION]]);
+  });
+
+  it('drops punctuation-only and reference-only description text, keeps a mixed sentence', () => {
+    expect(extractCandidates(ctx({ description: '---' })).candidates).toEqual([]);
+    expect(extractCandidates(ctx({ description: 'Refs #50' })).candidates).toEqual([]);
+    expect(extractCandidates(ctx({ description: 'Closes #12, #13.' })).candidates).toEqual([]);
+    expect(extractCandidates(ctx({ description: 'Refs #50 fixes the login redirect.' })).candidates.map((c) => c.text)).toEqual([
+      'Refs #50 fixes the login redirect.',
+    ]);
+  });
+
+  it('keeps a punctuation-only --claim (declared, unfiltered)', () => {
+    const cli = { provider: 'cli' as const, location: '--claim[1]' };
+    const r = extractCandidates(ctx({ claims: [{ text: '---', provenance: cli }] }));
+    expect(r.candidates).toEqual([{ id: 'c1', text: '---', provenance: cli }]);
+  });
+
+  it('isCommentCandidate is true only for git path:line locations', () => {
+    expect(isCommentCandidate({ provider: 'git', location: 'path:3' })).toBe(true);
+    expect(isCommentCandidate({ provider: 'git', location: 'path:3-5' })).toBe(true);
+    expect(isCommentCandidate({ provider: 'git', location: 'src/a.ts:3' })).toBe(true);
+    expect(isCommentCandidate({ provider: 'git', location: 'message' })).toBe(false);
+    expect(isCommentCandidate({ provider: 'git', location: 'src/a.ts' })).toBe(false);
+    expect(isCommentCandidate({ provider: 'github', location: 'description' })).toBe(false);
+    expect(isCommentCandidate({ provider: 'github', location: 'src/a.ts:3' })).toBe(false);
+    const commit: Provenance = { provider: 'git', location: 'message' };
+    expect(isCommentCandidate(commit)).toBe(false);
   });
 });
 
