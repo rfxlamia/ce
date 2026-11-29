@@ -93,4 +93,9 @@ describe('observe text blocks', () => {
     const observation = await observeBody('<p>Line one<br>Line two</p>');
     expect(observation.textBlocks).toEqual(['Line one Line two']);
   }, 60000);
+
+  it('AC9 order: CJK paragraphs stay in document order', async () => {
+    const observation = await observeBody('<p>第一</p><p>第二</p><p>第三</p>');
+    expect(observation.textBlocks).toEqual(['第一', '第二', '第三']);
+  }, 60000);
 });
