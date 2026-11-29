@@ -53,7 +53,7 @@ The spec file is not edited. This ADR records where the code now differs from it
 
 ## Consequences
 
-- A multi-line comment keeps only its whole-sentence lines.
+- A multi-line comment keeps only its whole-sentence lines. A sentence wrapped over two lines is lost entirely: in `// The form shows a welcome message` / `// after the user saves their profile.`, the first line has no terminal punctuation and the second starts lowercase.
 - A whole-sentence-shaped line of a multi-line comment still survives on non-test paths (known limit).
 - The lowercase check looks only at the first character. A line that starts with a non-letter (`-`, a digit, a backtick, `[`) and ends in terminal punctuation passes, for example `// - not a list item.` (known limit).
 - Decision D31's commented-out-code limit is reduced, not removed (for example `// Foo.bar().` still passes).
@@ -65,4 +65,5 @@ The spec file is not edited. This ADR records where the code now differs from it
 - Item 1 (join lines) is not done. The sentence filter is used instead, to keep Decision D14.
 - Item 4 is already recorded in provenance.
 - Item 5 is deferred: it touches the outcome.
-- The acceptance line "a multi-line comment yields one candidate" is replaced by "only whole-sentence lines remain; fragments are dropped".
+- The acceptance line "a multi-line comment yields one candidate" is replaced by "only whole-sentence lines remain; fragments are dropped". The issue's acceptance text still says the former and must be updated to match this decision before the issue is closed.
+- The acceptance line "Rerun on PR #53 produces Claims taken from its title and description, or an explicit outcome saying why not" is not verified by this change. The issue stays open until that rerun, or an equivalent run, is done.
