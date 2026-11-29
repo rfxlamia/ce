@@ -160,8 +160,8 @@ Today a run leaves only `jev-calls.jsonl`, `target.log` and screenshots in its r
 
 17. THE Run_Record SHALL describe the context in `context` with these members and no others: `change` (title, description, base, head, `files` as path, oldPath, status and provenance per file, the number of commits, the Change-level claims with provenance, and the Change provenance list), `candidates` (id, text and provenance), `checks` (name, status, covers and provenance), `providers` (name, status and reason), `truncated` (file and reason) and `redactions` (file and count). THE Run_Record SHALL NOT contain `patch` text of a changed file, a commit message, or file contents.
 18. WHEN the Runtime_Trace is present, THE Run_Record SHALL set `runtime.stopReason` to the Stop_Reason of the trace, so that a `not_reached` result is explainable.
-19. WHEN the Runtime_Trace is present, THE Run_Record SHALL set `runtime.selectedClaim` to the Selected_Claim of that run: `{ status: "identified", id }` holding only the id of the identified Claim, or `{ status: "not_identified" }` when no Claim was identified. THE Run_Record SHALL NOT copy Claim text into `runtime.selectedClaim`.
-20. THE Run_Record SHALL set `error.fields` to the list of failing field paths WHEN the Failed_Stage is `evidence` because of a Validation_Failure, and to `[]` in every other case. THE Run_Record SHALL NOT put a field value into `error.fields`.
+19. THE Run_Record SHALL set `error.fields` to the list of failing field paths WHEN the Failed_Stage is `evidence` because of a Validation_Failure, and to `[]` in every other case. THE Run_Record SHALL NOT put a field value into `error.fields`.
+20. WHEN the Runtime_Trace is present, THE Run_Record SHALL set `runtime.selectedClaim` to the Selected_Claim of that run: `{ status: "identified", id }` holding only the id of the identified Claim, or `{ status: "not_identified" }` when no Claim was identified. THE Run_Record SHALL NOT copy Claim text into `runtime.selectedClaim`.
 
 ### Requirement 3: Run_Schema and Run_Schema_File
 

@@ -232,7 +232,7 @@ export const ContextRecord = z.strictObject({
   redactions: z.array(z.strictObject({ file: z.string(), count: z.number().int().nonnegative() })),
 });
 
-/** Failing field paths only, never values (Requirement 2.20). */
+/** Failing field paths only, never values (Requirement 2.19). */
 export const ErrorField = z.strictObject({
   stage: StageSchema,
   reason: ResolveReasonSchema,
