@@ -99,6 +99,37 @@ describe('assess() errors and edge cases', () => {
     expect((error as StageError).cause).toBe(cause);
   });
 
+  it('includes a declared description#claims claim in perClaim with a surface', async () => {
+    const context = makeContext('Add login form');
+    context.candidates = [
+      {
+        id: 'c1',
+        text: 'Saving shows a toast.',
+        provenance: { provider: 'github', location: 'description#claims' },
+      },
+    ];
+    const asked: string[][] = [];
+    const gateway = gatewayWith((request) => {
+      asked.push(Object.keys(request.questions));
+      return validAnswers(request);
+    });
+
+    const result = await assess(context, config, gateway);
+
+    expect(asked.some((names) => names.includes('is_behavior'))).toBe(false);
+    expect(result.claims).toEqual([
+      {
+        id: 'c1',
+        text: 'Saving shows a toast.',
+        probability: null,
+        declared: true,
+        provenance: { provider: 'github', location: 'description#claims' },
+      },
+    ]);
+    expect(result.assessment.perClaim).toHaveLength(1);
+    expect(result.assessment.perClaim[0]).toMatchObject({ claimId: 'c1', surface: 'browser_ui' });
+  });
+
   it('passes a foreign StageError(context) through unchanged', async () => {
     const foreign = new StageError('context', new Error('boom'));
     const error = await failureOf(assess(makeContext('Add login form'), config, throwingGateway(foreign)));

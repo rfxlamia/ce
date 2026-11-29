@@ -15,6 +15,8 @@ export type {
   TruncationReason,
 } from './types.js';
 
+export { DECLARED_CLAIMS_LOCATION, isDeclaredCandidate } from './candidates.js';
+
 export {
   CONTEXT_BUDGET_TOKENS,
   REQUEST_HEADROOM_TOKENS,

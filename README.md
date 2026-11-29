@@ -207,6 +207,19 @@ default applies. List inputs are split at `,`.
 | `publish-max-images` | `''` (6) | `publish-max-images`: most screenshots published per run (1 to 50). Empty means 6. |
 | `publish-max-image-bytes` | `''` (5242880) | `publish-max-image-bytes`: largest published screenshot in bytes (5 MiB by default, at most 20 MiB). |
 
+### Declaring claims in the pull request description
+
+The `claim` input above is set by the workflow. A pull request author can name the same kind of claim in the description, with a `Claims` section. CE treats each item in that section as a declared claim: it does not ask the classifier whether the item is a claim. The rest of the description is still classified. This applies to every pull request, including pull requests from forks.
+
+```md
+## Claims
+
+- Saving shows a toast.
+- The list refreshes.
+```
+
+The heading is `Claim` or `Claims`, ignoring case, at level 1 to 4, with an optional colon. `## Claims`, `### claim:`, and `# CLAIM` all open a section. The section ends at the next heading of the same or a higher level. A deeper heading does not end it. An unchecked task (`- [ ] ...`) is skipped. These are ordinary prose, not a section: `## Claim reviewers`, `## **Claims**`, and `##Claims`.
+
 ### Outputs
 
 | Output | Meaning |

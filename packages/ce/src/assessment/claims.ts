@@ -1,8 +1,10 @@
 // Claim_Identifier: turns Claim_Candidates into Claims.
-// --claim candidates (provider 'cli') are Declared_Claims and are never sent to Jev.
+// Declared_Claims are never sent to Jev: --claim (provider 'cli') and items from
+// a Claims section in the pull request description (location 'description#claims').
 // Every other candidate gets one Classification_Request. Malformed answers and
 // gateway errors propagate to the caller (assess.ts wraps them into StageError).
 
+import { isDeclaredCandidate } from '../context/candidates.js';
 import type { ChangeContext } from '../context/types.js';
 import type { JevGateway } from '../jev/gateway.js';
 import { buildClassificationRequest } from '../jev/catalog.js';
@@ -35,7 +37,7 @@ export async function identifyClaims(
   };
 
   for (const candidate of context.candidates) {
-    if (candidate.provenance.provider === 'cli') {
+    if (isDeclaredCandidate(candidate)) {
       result.claims.push({
         id: candidate.id,
         text: candidate.text,

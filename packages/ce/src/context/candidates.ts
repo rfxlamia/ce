@@ -7,6 +7,20 @@ import type { BudgetedChangeContext, ChangedFile, ClaimCandidate, Provenance } f
 
 export const CANDIDATE_CAP = 50;
 
+/** Provenance location of items taken from a Claims section in the pull request description. */
+export const DECLARED_CLAIMS_LOCATION = 'description#claims';
+
+/**
+ * True for a Declared_Claim: an explicit `--claim` (`provider: 'cli'`) or an item
+ * from a Claims section (`provider: 'github'`, location `description#claims`).
+ */
+export function isDeclaredCandidate(c: { provenance: Provenance }): boolean {
+  return (
+    c.provenance.provider === 'cli' ||
+    (c.provenance.provider === 'github' && c.provenance.location === DECLARED_CLAIMS_LOCATION)
+  );
+}
+
 export interface ExtractResult {
   candidates: ClaimCandidate[];
   truncated?: { file: '<candidates>'; reason: 'candidate-cap' };
@@ -28,7 +42,13 @@ function trimmedSlice(text: string, start: number, end: number): string {
 // ---------------------------------------------------------------------------
 
 const LIST_MARKER = /^(\s*)(?:[-*+]|\d+\.)\s+/;
-const HEADING = /^#{1,6}(?:\s|$)/;
+/** An ATX heading; group 1 holds the hashes, so its length is the level. */
+const HEADING = /^(#{1,6})(?:\s|$)/;
+/**
+ * A Claims section heading: level 1-4, text exactly `Claim` or `Claims`
+ * (optional colon, optional trailing hashes). See docs/decisions/0002-declared-claims-section.md.
+ */
+const CLAIMS_HEADING = /^#{1,4}[ \t]+claims?[ \t]*:?(?:[ \t]+#+)?[ \t]*$/i;
 /** Text of a list item that is an unchecked GFM task (Decision D32). */
 const UNCHECKED_TASK = /^\[ \](?:\s|$)/;
 
@@ -47,17 +67,27 @@ function splitSentences(text: string, start: number, end: number, out: string[])
   if (rest) out.push(rest);
 }
 
-export function splitProse(text: string): string[] {
-  const out: string[] = [];
+/** One prose piece, and whether it lies inside a Claims section. */
+type ProsePiece = { text: string; declared: boolean };
+
+function splitProseTagged(text: string): ProsePiece[] {
+  const out: ProsePiece[] = [];
   let segStart = -1;
   let segEnd = -1;
   let fence: string | null = null;
   let inHtml = false;
   // Inside an unchecked task-list item (Decision D32): its continuation lines are dropped.
   let skipping = false;
+  // Level of the open Claims section, or null when the scanner is outside one.
+  let claimsLevel: number | null = null;
 
   const flush = (): void => {
-    if (segStart >= 0) splitSentences(text, segStart, segEnd, out);
+    if (segStart >= 0) {
+      const pieces: string[] = [];
+      splitSentences(text, segStart, segEnd, pieces);
+      const declared = claimsLevel !== null;
+      for (const piece of pieces) out.push({ text: piece, declared });
+    }
     segStart = -1;
     segEnd = -1;
   };
@@ -98,9 +128,15 @@ export function splitProse(text: string): string[] {
       skipping = false;
       continue;
     }
-    if (HEADING.test(trimmed) || trimmed.startsWith('|')) {
+    const heading = HEADING.exec(trimmed);
+    if (heading || trimmed.startsWith('|')) {
       flush();
       skipping = false;
+      if (heading) {
+        const level = heading[1]!.length;
+        if (claimsLevel !== null && level <= claimsLevel) claimsLevel = null;
+        if (claimsLevel === null && level <= 4 && CLAIMS_HEADING.test(trimmed)) claimsLevel = level;
+      }
       continue;
     }
     const m = LIST_MARKER.exec(line);
@@ -118,6 +154,10 @@ export function splitProse(text: string): string[] {
   }
   flush();
   return out;
+}
+
+export function splitProse(text: string): string[] {
+  return splitProseTagged(text).map((p) => p.text);
 }
 
 // ---------------------------------------------------------------------------
@@ -375,13 +415,27 @@ export function extractCandidates(context: BudgetedChangeContext): ExtractResult
     const text = claim.text.trim();
     if (text) raw.push({ text, provenance: claim.provenance });
   }
+  // Declared section items are emitted before the title. The rest of the
+  // description stays where the description has always been, after the title.
+  let descProv: Provenance | undefined;
+  let tagged: ProsePiece[] = [];
+  if (change.description) {
+    descProv = fieldProvenance(context, 'description');
+    tagged = splitProseTagged(change.description);
+    for (const piece of tagged) {
+      if (!piece.declared) continue;
+      raw.push({ text: piece.text, provenance: { ...descProv, location: DECLARED_CLAIMS_LOCATION } });
+    }
+  }
   if (change.title) {
     const prov = fieldProvenance(context, 'title');
     for (const text of splitProse(change.title)) raw.push({ text, provenance: prov });
   }
-  if (change.description) {
-    const prov = fieldProvenance(context, 'description');
-    for (const text of splitProse(change.description)) raw.push({ text, provenance: prov });
+  if (descProv) {
+    for (const piece of tagged) {
+      if (piece.declared) continue;
+      raw.push({ text: piece.text, provenance: descProv });
+    }
   }
   for (const commit of change.commits) {
     for (const text of splitProse(commit.message)) raw.push({ text, provenance: commit.provenance });

@@ -13,6 +13,7 @@ import type {
   Surface,
 } from '../assessment/types.js';
 import type { EffectiveConfig } from '../config/schema.js';
+import { isDeclaredCandidate } from '../context/candidates.js';
 import { StageError } from '../errors.js';
 import { SURFACE_LABELS, buildAssessmentRequest, buildClassificationRequest } from '../jev/catalog.js';
 import type { JevGateway } from '../jev/gateway.js';
@@ -136,10 +137,10 @@ export async function runEval(options: EvalRunOptions): Promise<EvalRunOutcome> 
       const { labels } = file;
 
       for (const candidate of context.candidates) {
-        const isCli = candidate.provenance.provider === 'cli';
-        let ask = isCli;
+        const isDeclared = isDeclaredCandidate(candidate);
+        let ask = isDeclared;
 
-        if (!isCli) {
+        if (!isDeclared) {
           const { request } = buildClassificationRequest(context, candidate);
           const response = await gateway.ask(request);
           noteModel(response.model);

@@ -93,6 +93,31 @@ describe('identifyClaims', () => {
     ]);
   });
 
+  it('makes a Declared_Claim from a description#claims candidate without sending a request', async () => {
+    const candidate = {
+      id: 'c1',
+      text: 'Saving shows a toast.',
+      provenance: { provider: 'github' as const, location: 'description#claims' },
+    };
+    const context = makeContext([candidate]);
+    const gateway = counting(new FakeJevGateway([recordingFor(context, candidate, 0.9)]));
+
+    const result = await identifyClaims(context, settings, gateway);
+
+    expect(gateway.requests).toBe(0);
+    expect(result.claims).toEqual([
+      {
+        id: 'c1',
+        text: 'Saving shows a toast.',
+        probability: null,
+        declared: true,
+        provenance: { provider: 'github', location: 'description#claims' },
+      },
+    ]);
+    expect(result.classifications).toEqual([]);
+    expect(result.questionsAsked).toEqual([]);
+  });
+
   it('makes a Declared_Claim from a cli candidate without sending a request', async () => {
     const candidate = {
       id: 'c1',
