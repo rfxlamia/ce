@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { z } from 'zod';
 import type { Surface } from '../assessment/types.js';
 import { ConfigDefaults } from '../config/defaults.js';
+import { isDeclaredCandidate } from '../context/candidates.js';
 import { StageError } from '../errors.js';
 import { SURFACE_LABELS } from '../jev/catalog.js';
 import { buildFixtureContext } from './providers.js';
@@ -187,21 +188,21 @@ export function loadFixtures(dir: string): LoadFixturesResult | LoadFixturesFail
     const { labels } = file;
     const has = (m: Record<string, unknown>, k: string): boolean =>
       Object.prototype.hasOwnProperty.call(m, k);
-    const texts = new Map<string, boolean>(); // candidate text -> isCli
+    const texts = new Map<string, boolean>(); // candidate text -> isDeclared
     for (const c of built.context.candidates) {
-      const isCli = c.provenance.provider === 'cli';
-      texts.set(c.text, (texts.get(c.text) ?? false) || isCli);
+      const isDeclared = isDeclaredCandidate(c);
+      texts.set(c.text, (texts.get(c.text) ?? false) || isDeclared);
     }
 
-    for (const [text, isCli] of texts) {
-      if (isCli) {
+    for (const [text, isDeclared] of texts) {
+      if (isDeclared) {
         if (has(labels.isBehavior, text)) {
           return { ok: false, kind: 'unknown-label', fixtureId: id, candidateText: text, label: 'isBehavior' };
         }
       } else if (!has(labels.isBehavior, text)) {
         return { ok: false, kind: 'unlabelled-candidate', fixtureId: id, candidateText: text, missing: 'isBehavior' };
       }
-      if (isCli || labels.isBehavior[text] === true) {
+      if (isDeclared || labels.isBehavior[text] === true) {
         for (const missing of ['runtimeObservable', 'checksAdequate', 'surface'] as const) {
           if (!has(labels[missing], text)) {
             return { ok: false, kind: 'unlabelled-candidate', fixtureId: id, candidateText: text, missing };

@@ -27114,6 +27114,593 @@ var ConfigDefaults = {
   }
 };
 
+// packages/ce/src/context/budget.ts
+var STATE_BUDGET_TOKENS = 32e3;
+var CONTEXT_BUDGET_TOKENS = 24e3;
+var REQUEST_HEADROOM_TOKENS = STATE_BUDGET_TOKENS - CONTEXT_BUDGET_TOKENS;
+var CHARS_PER_TOKEN = 3;
+function estimateTokens(text) {
+  return Math.ceil(text.length / CHARS_PER_TOKEN);
+}
+function estimateTokensOf(texts) {
+  let sum = 0;
+  for (const t of texts) sum += estimateTokens(t);
+  return sum;
+}
+function isHighSurrogate(code) {
+  return code >= 55296 && code <= 56319;
+}
+function isLowSurrogate(code) {
+  return code >= 56320 && code <= 57343;
+}
+function cutAtLine(text, maxTokens) {
+  if (maxTokens <= 0) return void 0;
+  const limit = maxTokens * CHARS_PER_TOKEN;
+  if (text.length <= limit) return text;
+  const idx = text.lastIndexOf("\n", limit);
+  if (idx < 0) return void 0;
+  const cut = idx === limit ? limit : idx + 1;
+  const result = text.slice(0, cut);
+  return result.trim().length > 0 ? result : void 0;
+}
+function truncateToTokens(text, maxTokens) {
+  if (estimateTokens(text) <= maxTokens) return { text, truncated: false };
+  if (maxTokens <= 0) return { text: "", truncated: true };
+  const byLine = cutAtLine(text, maxTokens);
+  if (byLine !== void 0) return { text: byLine, truncated: true };
+  let end = maxTokens * CHARS_PER_TOKEN;
+  if (end > 0 && end < text.length && isHighSurrogate(text.charCodeAt(end - 1)) && isLowSurrogate(text.charCodeAt(end))) {
+    end -= 1;
+  }
+  return { text: text.slice(0, end), truncated: true };
+}
+function fitCheckResults(checks, maxTokens) {
+  const rank = (s) => s === "failed" ? 0 : s === "skipped" ? 1 : 2;
+  const order = checks.map((c, i) => ({ c, i })).sort((a, b) => rank(a.c.status) - rank(b.c.status) || a.i - b.i);
+  const keep = /* @__PURE__ */ new Set();
+  let used = 0;
+  for (const { c, i } of order) {
+    const cost = estimateTokens(c.name);
+    if (used + cost > maxTokens) break;
+    used += cost;
+    keep.add(i);
+  }
+  const kept = checks.filter((_, i) => keep.has(i));
+  return { kept, droppedCount: checks.length - kept.length };
+}
+var LOCKFILES = /* @__PURE__ */ new Set([
+  "package-lock.json",
+  "npm-shrinkwrap.json",
+  "yarn.lock",
+  "pnpm-lock.yaml",
+  "Cargo.lock",
+  "Gemfile.lock",
+  "poetry.lock",
+  "go.sum"
+]);
+var GENERATED_SUFFIXES = [".min.js", ".min.css", ".map", ".snap"];
+var GENERATED_DIRS = /* @__PURE__ */ new Set(["dist", "build", "generated"]);
+var LOW_PRIORITY_PREFIXES = ["CHANGELOG", "HISTORY", "CHANGES"];
+var TEST_DIRS = /* @__PURE__ */ new Set(["test", "tests", "__tests__", "e2e"]);
+var USER_FACING_DIRS = /* @__PURE__ */ new Set(["pages", "views", "routes", "components", "locales", "i18n"]);
+var USER_FACING_EXTENSIONS = /* @__PURE__ */ new Set([".css", ".scss", ".html", ".hbs", ".vue", ".svelte", ".tsx", ".jsx"]);
+var RANK_USER_FACING = 0;
+var RANK_TEST = 1;
+var RANK_OTHER = 2;
+var RANK_LOW = 3;
+function isTestFile(path8) {
+  const segments = path8.split("/");
+  const base = segments[segments.length - 1] ?? "";
+  const dirs = segments.slice(0, -1);
+  return dirs.some((d) => TEST_DIRS.has(d)) || base.includes(".test.") || base.includes(".spec.");
+}
+var DOCUMENTATION_EXTENSIONS = /* @__PURE__ */ new Set([".md", ".mdx", ".markdown", ".rst", ".adoc"]);
+function isDocumentationFile(path8) {
+  const segments = path8.split("/");
+  const base = segments[segments.length - 1] ?? "";
+  const dot = base.lastIndexOf(".");
+  return dot >= 0 && DOCUMENTATION_EXTENSIONS.has(base.slice(dot).toLowerCase());
+}
+function rankOf(file2, binaryPaths) {
+  const segments = file2.path.split("/");
+  const base = segments[segments.length - 1] ?? "";
+  const dirs = segments.slice(0, -1);
+  if (file2.status === "deleted" || binaryPaths.has(file2.path) || LOCKFILES.has(base) || GENERATED_SUFFIXES.some((s) => base.endsWith(s)) || dirs.some((d) => GENERATED_DIRS.has(d)) || LOW_PRIORITY_PREFIXES.some((p) => base.startsWith(p))) {
+    return RANK_LOW;
+  }
+  if (isTestFile(file2.path)) {
+    return RANK_TEST;
+  }
+  const appIdx = dirs.indexOf("app");
+  const dot = base.lastIndexOf(".");
+  const ext = dot >= 0 ? base.slice(dot).toLowerCase() : "";
+  if (dirs.some((d) => USER_FACING_DIRS.has(d)) || appIdx >= 0 && !dirs.slice(appIdx + 1).includes("api") || USER_FACING_EXTENSIONS.has(ext)) {
+    return RANK_USER_FACING;
+  }
+  return RANK_OTHER;
+}
+function compareBytes(a, b) {
+  return Buffer.compare(Buffer.from(a, "utf8"), Buffer.from(b, "utf8"));
+}
+function budget(context) {
+  const records = [];
+  let title = context.change.title;
+  let description = context.change.description;
+  let commits = context.change.commits.map((c) => ({ ...c }));
+  const claimsOriginal = context.change.claims;
+  let claims = claimsOriginal.map((c, i) => ({ ...c, n: i + 1 }));
+  const fixedTotal = () => estimateTokensOf([
+    title ?? "",
+    description ?? "",
+    ...commits.map((c) => c.message),
+    ...claims.map((c) => c.text)
+  ]);
+  const excess = () => fixedTotal() - CONTEXT_BUDGET_TOKENS;
+  while (excess() > 0 && commits.length > 0) {
+    const e = excess();
+    const first = commits[0];
+    const est = estimateTokens(first.message);
+    if (est <= e) {
+      commits = commits.slice(1);
+      records.push({ file: `commit:${first.sha}`, reason: "dropped" });
+    } else {
+      const cut = truncateToTokens(first.message, est - e);
+      if (cut.text.length === 0) {
+        commits = commits.slice(1);
+        records.push({ file: `commit:${first.sha}`, reason: "dropped" });
+      } else {
+        commits = [{ ...first, message: cut.text }, ...commits.slice(1)];
+        records.push({ file: `commit:${first.sha}`, reason: "truncated" });
+      }
+    }
+  }
+  if (excess() > 0 && description !== void 0 && description.length > 0) {
+    const e = excess();
+    const est = estimateTokens(description);
+    const cut = est <= e ? { text: "" } : truncateToTokens(description, est - e);
+    if (cut.text.length === 0) {
+      description = void 0;
+      records.push({ file: "<description>", reason: "dropped" });
+    } else {
+      description = cut.text;
+      records.push({ file: "<description>", reason: "truncated" });
+    }
+  }
+  for (let i = claims.length - 1; i >= 0 && excess() > 0; i--) {
+    const e = excess();
+    const claim2 = claims[i];
+    const est = estimateTokens(claim2.text);
+    const cut = est <= e ? { text: "" } : truncateToTokens(claim2.text, est - e);
+    if (cut.text.length === 0) {
+      claims = claims.filter((_, j) => j !== i);
+      records.push({ file: `claim:${claim2.n}`, reason: "dropped" });
+    } else {
+      claims = claims.map((c, j) => j === i ? { ...c, text: cut.text } : c);
+      records.push({ file: `claim:${claim2.n}`, reason: "truncated" });
+    }
+  }
+  if (excess() > 0 && title !== void 0 && title.length > 0) {
+    const e = excess();
+    const est = estimateTokens(title);
+    const cut = est <= e ? { text: "" } : truncateToTokens(title, est - e);
+    if (cut.text.length === 0) {
+      title = void 0;
+      records.push({ file: "<title>", reason: "dropped" });
+    } else {
+      title = cut.text;
+      records.push({ file: "<title>", reason: "truncated" });
+    }
+  }
+  const binaryPaths = new Set(
+    context.truncated.filter((t) => t.reason === "binary").map((t) => t.file)
+  );
+  const ranked = context.change.files.map((f) => ({ f: { ...f }, rank: rankOf(f, binaryPaths) })).sort(
+    (a, b) => a.rank - b.rank || compareBytes(a.f.path, b.f.path) || compareBytes(a.f.oldPath ?? "", b.f.oldPath ?? "")
+  ).map((x) => x.f);
+  let remaining = CONTEXT_BUDGET_TOKENS - fixedTotal();
+  const survivors = [];
+  for (const file2 of ranked) {
+    const cost = estimateTokens(file2.path) + estimateTokens(file2.oldPath ?? "");
+    if (cost <= remaining) {
+      remaining -= cost;
+      survivors.push(file2);
+    } else {
+      records.push({ file: file2.path, reason: "dropped" });
+    }
+  }
+  let cutDone = false;
+  for (const file2 of survivors) {
+    if (file2.patch.length === 0) continue;
+    if (cutDone) {
+      file2.patch = "";
+      records.push({ file: file2.path, reason: "dropped" });
+      continue;
+    }
+    const cost = estimateTokens(file2.patch);
+    if (cost <= remaining) {
+      remaining -= cost;
+      continue;
+    }
+    const cut = cutAtLine(file2.patch, remaining);
+    if (cut === void 0) {
+      file2.patch = "";
+      records.push({ file: file2.path, reason: "dropped" });
+    } else {
+      file2.patch = cut;
+      remaining -= estimateTokens(cut);
+      records.push({ file: file2.path, reason: "truncated" });
+      cutDone = true;
+    }
+  }
+  const change = {
+    ...context.change,
+    files: survivors,
+    commits,
+    claims: claims.map(({ n: _n, ...rest2 }) => rest2)
+  };
+  if (title === void 0) delete change.title;
+  else change.title = title;
+  if (description === void 0) delete change.description;
+  else change.description = description;
+  return { context: { ...context, change }, truncated: records };
+}
+
+// packages/ce/src/context/candidates.ts
+var CANDIDATE_CAP = 50;
+var DECLARED_CLAIMS_LOCATION = "description#claims";
+function isDeclaredCandidate(c) {
+  return c.provenance.provider === "cli" || c.provenance.provider === "github" && c.provenance.location === DECLARED_CLAIMS_LOCATION;
+}
+function trimmedSlice(text, start, end) {
+  let s = start;
+  let e = end;
+  while (s < e && /\s/.test(text[s])) s++;
+  while (e > s && /\s/.test(text[e - 1])) e--;
+  return text.slice(s, e);
+}
+var LIST_MARKER = /^(\s*)(?:[-*+]|\d+\.)\s+/;
+var HEADING = /^#{1,6}(?:\s|$)/;
+var CLAIMS_HEADING = /^#{1,4}[ \t]+claims?[ \t]*:?(?:[ \t]+#+)?[ \t]*$/i;
+var UNCHECKED_TASK = /^\[ \](?:\s|$)/;
+function splitSentences(text, start, end, out) {
+  let pos = start;
+  for (let i = start; i < end; i++) {
+    const c = text[i];
+    if ((c === "." || c === "!" || c === "?") && (i + 1 >= end || /\s/.test(text[i + 1]))) {
+      const piece = trimmedSlice(text, pos, i + 1);
+      if (piece) out.push(piece);
+      pos = i + 1;
+    }
+  }
+  const rest2 = trimmedSlice(text, pos, end);
+  if (rest2) out.push(rest2);
+}
+function splitProseTagged(text) {
+  const out = [];
+  let segStart = -1;
+  let segEnd = -1;
+  let fence = null;
+  let inHtml = false;
+  let skipping = false;
+  let claimsLevel = null;
+  const flush = () => {
+    if (segStart >= 0) {
+      const pieces = [];
+      splitSentences(text, segStart, segEnd, pieces);
+      const declared = claimsLevel !== null;
+      for (const piece of pieces) out.push({ text: piece, declared });
+    }
+    segStart = -1;
+    segEnd = -1;
+  };
+  let offset = 0;
+  while (offset <= text.length) {
+    let nl = text.indexOf("\n", offset);
+    if (nl < 0) nl = text.length;
+    const line = text.slice(offset, nl);
+    const trimmed = line.trim();
+    const lineStart = offset;
+    const lineEnd = nl;
+    offset = nl + 1;
+    if (fence !== null) {
+      if (trimmed.startsWith(fence)) fence = null;
+      continue;
+    }
+    if (inHtml) {
+      if (trimmed.includes("-->")) inHtml = false;
+      continue;
+    }
+    const fenceMatch = /^(```|~~~)/.exec(trimmed);
+    if (fenceMatch) {
+      flush();
+      skipping = false;
+      fence = fenceMatch[1];
+      continue;
+    }
+    if (trimmed.startsWith("<!--")) {
+      flush();
+      skipping = false;
+      if (!trimmed.includes("-->", 4)) inHtml = true;
+      continue;
+    }
+    if (trimmed === "") {
+      flush();
+      skipping = false;
+      continue;
+    }
+    if (HEADING.test(trimmed) || trimmed.startsWith("|")) {
+      flush();
+      skipping = false;
+      if (HEADING.test(trimmed)) {
+        const level = /^(#{1,6})(?:\s|$)/.exec(trimmed)[1].length;
+        if (claimsLevel !== null && level <= claimsLevel) claimsLevel = null;
+        if (claimsLevel === null && level <= 4 && CLAIMS_HEADING.test(trimmed)) claimsLevel = level;
+      }
+      continue;
+    }
+    const m = LIST_MARKER.exec(line);
+    if (m) {
+      flush();
+      skipping = UNCHECKED_TASK.test(line.slice(m[0].length));
+      if (skipping) continue;
+      segStart = lineStart + m[0].length;
+      segEnd = lineEnd;
+      continue;
+    }
+    if (skipping) continue;
+    if (segStart < 0) segStart = lineStart;
+    segEnd = lineEnd;
+  }
+  flush();
+  return out;
+}
+function splitProse(text) {
+  return splitProseTagged(text).map((p) => p.text);
+}
+var C_EXT = ["js", "jsx", "ts", "tsx", "java", "c", "h", "cc", "cpp", "cs", "go", "rs", "swift", "kt", "css", "scss"];
+var HASH_EXT = ["rb", "sh", "yml", "yaml", "toml"];
+var DASH_EXT = ["sql", "lua"];
+var HTML_EXT = ["html", "hbs", "vue", "svelte", "md"];
+function syntaxFor(path8) {
+  const base = path8.slice(path8.lastIndexOf("/") + 1);
+  const dot = base.lastIndexOf(".");
+  if (dot < 0) return void 0;
+  const ext = base.slice(dot + 1).toLowerCase();
+  if (C_EXT.includes(ext)) return "c";
+  if (ext === "py") return "py";
+  if (HASH_EXT.includes(ext)) return "hash";
+  if (DASH_EXT.includes(ext)) return "dash";
+  if (HTML_EXT.includes(ext)) return "html";
+  return void 0;
+}
+var DIRECTIVES = [
+  "eslint-disable",
+  "eslint-enable",
+  "noqa",
+  "@ts-expect-error",
+  "@ts-ignore",
+  "@ts-nocheck",
+  "prettier-ignore",
+  "istanbul ignore",
+  "c8 ignore",
+  "pylint:",
+  "type: ignore"
+];
+var LICENSE = /^(?:copyright|spdx-license-identifier|licensed under|all rights reserved)/i;
+function isDirective(content) {
+  return DIRECTIVES.some((d) => content.includes(d)) || LICENSE.test(content);
+}
+var SKIPPED_COMMENT_DIRS = /* @__PURE__ */ new Set(["__mocks__", "__snapshots__", "fixtures", "__fixtures__", "dist"]);
+var SKIPPED_BASENAME_MARKERS = [".testsupport.", ".testing.", ".arbitraries."];
+function isSkippedCommentPath(path8) {
+  if (isTestFile(path8)) return true;
+  const segments = path8.split("/");
+  const base = segments[segments.length - 1] ?? "";
+  const dirs = segments.slice(0, -1);
+  return dirs.some((d) => SKIPPED_COMMENT_DIRS.has(d)) || SKIPPED_BASENAME_MARKERS.some((m) => base.includes(m));
+}
+function isWholeSentence(content) {
+  return !new RegExp("^\\p{Ll}", "u").test(content) && /[.!?。！？]["'”’)\]」』»]*$/u.test(content);
+}
+function between(line, from, to) {
+  return trimmedSlice(line, from, to);
+}
+function commentContent(syntax, line, st) {
+  const t = line.trim();
+  switch (syntax) {
+    case "c": {
+      if (st.block) {
+        const close = line.indexOf("*/");
+        let from = line.search(/\S/);
+        if (from < 0) from = line.length;
+        if (line[from] === "*" && line[from + 1] !== "/") {
+          from += 1;
+          if (line[from] === " ") from += 1;
+        }
+        if (close >= 0 && close >= from) {
+          st.block = false;
+          return between(line, from, close);
+        }
+        if (close >= 0) {
+          st.block = false;
+          return "";
+        }
+        return between(line, from, line.length);
+      }
+      if (t.startsWith("//")) {
+        const i = line.indexOf("//");
+        return between(line, i + 2, line.length);
+      }
+      if (t.startsWith("/*")) {
+        const i = line.indexOf("/*");
+        let from = i + 2;
+        if (line[from] === "*" && line[from + 1] !== "/") from += 1;
+        const close = line.indexOf("*/", from);
+        if (close >= 0) return between(line, from, close);
+        st.block = true;
+        return between(line, from, line.length);
+      }
+      return void 0;
+    }
+    case "hash":
+    case "py": {
+      if (syntax === "py" && t.startsWith("#")) {
+        let i = line.indexOf("#");
+        while (line[i] === "#") i++;
+        return between(line, i, line.length);
+      }
+      if (syntax === "hash" && t.startsWith("#")) {
+        let i = line.indexOf("#");
+        while (line[i] === "#") i++;
+        return between(line, i, line.length);
+      }
+      return void 0;
+    }
+    case "dash": {
+      if (t.startsWith("--")) return between(line, line.indexOf("--") + 2, line.length);
+      return void 0;
+    }
+    case "html": {
+      if (st.block) {
+        const close = line.indexOf("-->");
+        if (close >= 0) {
+          st.block = false;
+          return between(line, 0, close);
+        }
+        return between(line, 0, line.length);
+      }
+      if (t.startsWith("<!--")) {
+        const from = line.indexOf("<!--") + 4;
+        const close = line.indexOf("-->", from);
+        if (close >= 0) return between(line, from, close);
+        st.block = true;
+        return between(line, from, line.length);
+      }
+      return void 0;
+    }
+  }
+}
+function commentLines(file2) {
+  const syntax = syntaxFor(file2.path);
+  if (!syntax) return [];
+  const out = [];
+  const lines = file2.patch.split("\n");
+  let inHunk = false;
+  let newLine = 0;
+  let st = { block: false, doc: false, docPending: [] };
+  const endHunk = () => {
+    st = { block: false, doc: false, docPending: [] };
+  };
+  for (const raw of lines) {
+    const hh = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(raw);
+    if (hh) {
+      endHunk();
+      inHunk = true;
+      newLine = Number(hh[1]);
+      continue;
+    }
+    if (!inHunk) continue;
+    const prefix = raw[0];
+    if (prefix === "\\" || prefix === "-") continue;
+    const body = raw.slice(1).replace(/\r$/, "");
+    const lineNo = newLine;
+    newLine++;
+    if (prefix !== "+") {
+      if (syntax !== "py") commentContent(syntax, body, st);
+      continue;
+    }
+    if (syntax === "py") {
+      const t = body.trim();
+      if (st.doc) {
+        const close = body.indexOf('"""');
+        if (close >= 0) {
+          st.docPending.push({ content: between(body, 0, close), line: lineNo });
+          for (const p of st.docPending) out.push(withShebangMark(p, lineNo));
+          st.doc = false;
+          st.docPending = [];
+        } else {
+          st.docPending.push({ content: between(body, 0, body.length), line: lineNo });
+        }
+        continue;
+      }
+      if (t.startsWith('"""')) {
+        const from = body.indexOf('"""') + 3;
+        const close = body.indexOf('"""', from);
+        if (close >= 0) {
+          out.push({ content: between(body, from, close), line: lineNo });
+        } else {
+          st.doc = true;
+          st.docPending = [{ content: between(body, from, body.length), line: lineNo }];
+        }
+        continue;
+      }
+    }
+    const content = commentContent(syntax, body, st);
+    if (content === void 0) continue;
+    if (lineNo === 1 && body.trim().startsWith("#!")) continue;
+    out.push({ content, line: lineNo });
+  }
+  return out;
+}
+function withShebangMark(p, _last) {
+  return p;
+}
+function fieldProvenance(context, location) {
+  return context.change.provenance.find((p) => p.location === location) ?? { provider: "github", location };
+}
+function extractCandidates(context) {
+  const raw = [];
+  const { change } = context;
+  for (const claim2 of change.claims) {
+    const text = claim2.text.trim();
+    if (text) raw.push({ text, provenance: claim2.provenance });
+  }
+  let descProv;
+  let tagged = [];
+  if (change.description) {
+    descProv = fieldProvenance(context, "description");
+    tagged = splitProseTagged(change.description);
+    for (const piece of tagged) {
+      if (!piece.declared) continue;
+      raw.push({ text: piece.text, provenance: { ...descProv, location: DECLARED_CLAIMS_LOCATION } });
+    }
+  }
+  if (change.title) {
+    const prov = fieldProvenance(context, "title");
+    for (const text of splitProse(change.title)) raw.push({ text, provenance: prov });
+  }
+  if (descProv) {
+    for (const piece of tagged) {
+      if (piece.declared) continue;
+      raw.push({ text: piece.text, provenance: descProv });
+    }
+  }
+  for (const commit of change.commits) {
+    for (const text of splitProse(commit.message)) raw.push({ text, provenance: commit.provenance });
+  }
+  for (const file2 of change.files) {
+    if (isSkippedCommentPath(file2.path)) continue;
+    for (const { content, line } of commentLines(file2)) {
+      if (!content || isDirective(content) || !isWholeSentence(content)) continue;
+      raw.push({
+        text: content,
+        provenance: { ...file2.provenance, location: `${file2.path}:${line}` }
+      });
+    }
+  }
+  const seen = /* @__PURE__ */ new Set();
+  const unique = [];
+  for (const r of raw) {
+    if (seen.has(r.text)) continue;
+    seen.add(r.text);
+    unique.push(r);
+  }
+  const capped = unique.length > CANDIDATE_CAP;
+  const kept = capped ? unique.slice(0, CANDIDATE_CAP) : unique;
+  const candidates = kept.map((r, i) => ({ id: `c${i + 1}`, text: r.text, provenance: r.provenance }));
+  return capped ? { candidates, truncated: { file: "<candidates>", reason: "candidate-cap" } } : { candidates };
+}
+
 // packages/ce/src/errors.ts
 var StageError = class extends Error {
   stage;
@@ -28063,237 +28650,6 @@ var parseBody = async (res) => {
   }
 };
 
-// packages/ce/src/context/budget.ts
-var STATE_BUDGET_TOKENS = 32e3;
-var CONTEXT_BUDGET_TOKENS = 24e3;
-var REQUEST_HEADROOM_TOKENS = STATE_BUDGET_TOKENS - CONTEXT_BUDGET_TOKENS;
-var CHARS_PER_TOKEN = 3;
-function estimateTokens(text) {
-  return Math.ceil(text.length / CHARS_PER_TOKEN);
-}
-function estimateTokensOf(texts) {
-  let sum = 0;
-  for (const t of texts) sum += estimateTokens(t);
-  return sum;
-}
-function isHighSurrogate(code) {
-  return code >= 55296 && code <= 56319;
-}
-function isLowSurrogate(code) {
-  return code >= 56320 && code <= 57343;
-}
-function cutAtLine(text, maxTokens) {
-  if (maxTokens <= 0) return void 0;
-  const limit = maxTokens * CHARS_PER_TOKEN;
-  if (text.length <= limit) return text;
-  const idx = text.lastIndexOf("\n", limit);
-  if (idx < 0) return void 0;
-  const cut = idx === limit ? limit : idx + 1;
-  const result = text.slice(0, cut);
-  return result.trim().length > 0 ? result : void 0;
-}
-function truncateToTokens(text, maxTokens) {
-  if (estimateTokens(text) <= maxTokens) return { text, truncated: false };
-  if (maxTokens <= 0) return { text: "", truncated: true };
-  const byLine = cutAtLine(text, maxTokens);
-  if (byLine !== void 0) return { text: byLine, truncated: true };
-  let end = maxTokens * CHARS_PER_TOKEN;
-  if (end > 0 && end < text.length && isHighSurrogate(text.charCodeAt(end - 1)) && isLowSurrogate(text.charCodeAt(end))) {
-    end -= 1;
-  }
-  return { text: text.slice(0, end), truncated: true };
-}
-function fitCheckResults(checks, maxTokens) {
-  const rank = (s) => s === "failed" ? 0 : s === "skipped" ? 1 : 2;
-  const order = checks.map((c, i) => ({ c, i })).sort((a, b) => rank(a.c.status) - rank(b.c.status) || a.i - b.i);
-  const keep = /* @__PURE__ */ new Set();
-  let used = 0;
-  for (const { c, i } of order) {
-    const cost = estimateTokens(c.name);
-    if (used + cost > maxTokens) break;
-    used += cost;
-    keep.add(i);
-  }
-  const kept = checks.filter((_, i) => keep.has(i));
-  return { kept, droppedCount: checks.length - kept.length };
-}
-var LOCKFILES = /* @__PURE__ */ new Set([
-  "package-lock.json",
-  "npm-shrinkwrap.json",
-  "yarn.lock",
-  "pnpm-lock.yaml",
-  "Cargo.lock",
-  "Gemfile.lock",
-  "poetry.lock",
-  "go.sum"
-]);
-var GENERATED_SUFFIXES = [".min.js", ".min.css", ".map", ".snap"];
-var GENERATED_DIRS = /* @__PURE__ */ new Set(["dist", "build", "generated"]);
-var LOW_PRIORITY_PREFIXES = ["CHANGELOG", "HISTORY", "CHANGES"];
-var TEST_DIRS = /* @__PURE__ */ new Set(["test", "tests", "__tests__", "e2e"]);
-var USER_FACING_DIRS = /* @__PURE__ */ new Set(["pages", "views", "routes", "components", "locales", "i18n"]);
-var USER_FACING_EXTENSIONS = /* @__PURE__ */ new Set([".css", ".scss", ".html", ".hbs", ".vue", ".svelte", ".tsx", ".jsx"]);
-var RANK_USER_FACING = 0;
-var RANK_TEST = 1;
-var RANK_OTHER = 2;
-var RANK_LOW = 3;
-function isTestFile(path8) {
-  const segments = path8.split("/");
-  const base = segments[segments.length - 1] ?? "";
-  const dirs = segments.slice(0, -1);
-  return dirs.some((d) => TEST_DIRS.has(d)) || base.includes(".test.") || base.includes(".spec.");
-}
-var DOCUMENTATION_EXTENSIONS = /* @__PURE__ */ new Set([".md", ".mdx", ".markdown", ".rst", ".adoc"]);
-function isDocumentationFile(path8) {
-  const segments = path8.split("/");
-  const base = segments[segments.length - 1] ?? "";
-  const dot = base.lastIndexOf(".");
-  return dot >= 0 && DOCUMENTATION_EXTENSIONS.has(base.slice(dot).toLowerCase());
-}
-function rankOf(file2, binaryPaths) {
-  const segments = file2.path.split("/");
-  const base = segments[segments.length - 1] ?? "";
-  const dirs = segments.slice(0, -1);
-  if (file2.status === "deleted" || binaryPaths.has(file2.path) || LOCKFILES.has(base) || GENERATED_SUFFIXES.some((s) => base.endsWith(s)) || dirs.some((d) => GENERATED_DIRS.has(d)) || LOW_PRIORITY_PREFIXES.some((p) => base.startsWith(p))) {
-    return RANK_LOW;
-  }
-  if (isTestFile(file2.path)) {
-    return RANK_TEST;
-  }
-  const appIdx = dirs.indexOf("app");
-  const dot = base.lastIndexOf(".");
-  const ext = dot >= 0 ? base.slice(dot).toLowerCase() : "";
-  if (dirs.some((d) => USER_FACING_DIRS.has(d)) || appIdx >= 0 && !dirs.slice(appIdx + 1).includes("api") || USER_FACING_EXTENSIONS.has(ext)) {
-    return RANK_USER_FACING;
-  }
-  return RANK_OTHER;
-}
-function compareBytes(a, b) {
-  return Buffer.compare(Buffer.from(a, "utf8"), Buffer.from(b, "utf8"));
-}
-function budget(context) {
-  const records = [];
-  let title = context.change.title;
-  let description = context.change.description;
-  let commits = context.change.commits.map((c) => ({ ...c }));
-  const claimsOriginal = context.change.claims;
-  let claims = claimsOriginal.map((c, i) => ({ ...c, n: i + 1 }));
-  const fixedTotal = () => estimateTokensOf([
-    title ?? "",
-    description ?? "",
-    ...commits.map((c) => c.message),
-    ...claims.map((c) => c.text)
-  ]);
-  const excess = () => fixedTotal() - CONTEXT_BUDGET_TOKENS;
-  while (excess() > 0 && commits.length > 0) {
-    const e = excess();
-    const first = commits[0];
-    const est = estimateTokens(first.message);
-    if (est <= e) {
-      commits = commits.slice(1);
-      records.push({ file: `commit:${first.sha}`, reason: "dropped" });
-    } else {
-      const cut = truncateToTokens(first.message, est - e);
-      if (cut.text.length === 0) {
-        commits = commits.slice(1);
-        records.push({ file: `commit:${first.sha}`, reason: "dropped" });
-      } else {
-        commits = [{ ...first, message: cut.text }, ...commits.slice(1)];
-        records.push({ file: `commit:${first.sha}`, reason: "truncated" });
-      }
-    }
-  }
-  if (excess() > 0 && description !== void 0 && description.length > 0) {
-    const e = excess();
-    const est = estimateTokens(description);
-    const cut = est <= e ? { text: "" } : truncateToTokens(description, est - e);
-    if (cut.text.length === 0) {
-      description = void 0;
-      records.push({ file: "<description>", reason: "dropped" });
-    } else {
-      description = cut.text;
-      records.push({ file: "<description>", reason: "truncated" });
-    }
-  }
-  for (let i = claims.length - 1; i >= 0 && excess() > 0; i--) {
-    const e = excess();
-    const claim2 = claims[i];
-    const est = estimateTokens(claim2.text);
-    const cut = est <= e ? { text: "" } : truncateToTokens(claim2.text, est - e);
-    if (cut.text.length === 0) {
-      claims = claims.filter((_, j) => j !== i);
-      records.push({ file: `claim:${claim2.n}`, reason: "dropped" });
-    } else {
-      claims = claims.map((c, j) => j === i ? { ...c, text: cut.text } : c);
-      records.push({ file: `claim:${claim2.n}`, reason: "truncated" });
-    }
-  }
-  if (excess() > 0 && title !== void 0 && title.length > 0) {
-    const e = excess();
-    const est = estimateTokens(title);
-    const cut = est <= e ? { text: "" } : truncateToTokens(title, est - e);
-    if (cut.text.length === 0) {
-      title = void 0;
-      records.push({ file: "<title>", reason: "dropped" });
-    } else {
-      title = cut.text;
-      records.push({ file: "<title>", reason: "truncated" });
-    }
-  }
-  const binaryPaths = new Set(
-    context.truncated.filter((t) => t.reason === "binary").map((t) => t.file)
-  );
-  const ranked = context.change.files.map((f) => ({ f: { ...f }, rank: rankOf(f, binaryPaths) })).sort(
-    (a, b) => a.rank - b.rank || compareBytes(a.f.path, b.f.path) || compareBytes(a.f.oldPath ?? "", b.f.oldPath ?? "")
-  ).map((x) => x.f);
-  let remaining = CONTEXT_BUDGET_TOKENS - fixedTotal();
-  const survivors = [];
-  for (const file2 of ranked) {
-    const cost = estimateTokens(file2.path) + estimateTokens(file2.oldPath ?? "");
-    if (cost <= remaining) {
-      remaining -= cost;
-      survivors.push(file2);
-    } else {
-      records.push({ file: file2.path, reason: "dropped" });
-    }
-  }
-  let cutDone = false;
-  for (const file2 of survivors) {
-    if (file2.patch.length === 0) continue;
-    if (cutDone) {
-      file2.patch = "";
-      records.push({ file: file2.path, reason: "dropped" });
-      continue;
-    }
-    const cost = estimateTokens(file2.patch);
-    if (cost <= remaining) {
-      remaining -= cost;
-      continue;
-    }
-    const cut = cutAtLine(file2.patch, remaining);
-    if (cut === void 0) {
-      file2.patch = "";
-      records.push({ file: file2.path, reason: "dropped" });
-    } else {
-      file2.patch = cut;
-      remaining -= estimateTokens(cut);
-      records.push({ file: file2.path, reason: "truncated" });
-      cutDone = true;
-    }
-  }
-  const change = {
-    ...context.change,
-    files: survivors,
-    commits,
-    claims: claims.map(({ n: _n, ...rest2 }) => rest2)
-  };
-  if (title === void 0) delete change.title;
-  else change.title = title;
-  if (description === void 0) delete change.description;
-  else change.description = description;
-  return { context: { ...context, change }, truncated: records };
-}
-
 // packages/ce/src/jev/catalog.ts
 function entry(meta3, build) {
   const idVersion = `${meta3.id}@${meta3.version}`;
@@ -28710,331 +29066,6 @@ function redactSecretValues(text, secrets) {
     current = next;
   }
   return current;
-}
-
-// packages/ce/src/context/candidates.ts
-var CANDIDATE_CAP = 50;
-function trimmedSlice(text, start, end) {
-  let s = start;
-  let e = end;
-  while (s < e && /\s/.test(text[s])) s++;
-  while (e > s && /\s/.test(text[e - 1])) e--;
-  return text.slice(s, e);
-}
-var LIST_MARKER = /^(\s*)(?:[-*+]|\d+\.)\s+/;
-var HEADING = /^#{1,6}(?:\s|$)/;
-var UNCHECKED_TASK = /^\[ \](?:\s|$)/;
-function splitSentences(text, start, end, out) {
-  let pos = start;
-  for (let i = start; i < end; i++) {
-    const c = text[i];
-    if ((c === "." || c === "!" || c === "?") && (i + 1 >= end || /\s/.test(text[i + 1]))) {
-      const piece = trimmedSlice(text, pos, i + 1);
-      if (piece) out.push(piece);
-      pos = i + 1;
-    }
-  }
-  const rest2 = trimmedSlice(text, pos, end);
-  if (rest2) out.push(rest2);
-}
-function splitProse(text) {
-  const out = [];
-  let segStart = -1;
-  let segEnd = -1;
-  let fence = null;
-  let inHtml = false;
-  let skipping = false;
-  const flush = () => {
-    if (segStart >= 0) splitSentences(text, segStart, segEnd, out);
-    segStart = -1;
-    segEnd = -1;
-  };
-  let offset = 0;
-  while (offset <= text.length) {
-    let nl = text.indexOf("\n", offset);
-    if (nl < 0) nl = text.length;
-    const line = text.slice(offset, nl);
-    const trimmed = line.trim();
-    const lineStart = offset;
-    const lineEnd = nl;
-    offset = nl + 1;
-    if (fence !== null) {
-      if (trimmed.startsWith(fence)) fence = null;
-      continue;
-    }
-    if (inHtml) {
-      if (trimmed.includes("-->")) inHtml = false;
-      continue;
-    }
-    const fenceMatch = /^(```|~~~)/.exec(trimmed);
-    if (fenceMatch) {
-      flush();
-      skipping = false;
-      fence = fenceMatch[1];
-      continue;
-    }
-    if (trimmed.startsWith("<!--")) {
-      flush();
-      skipping = false;
-      if (!trimmed.includes("-->", 4)) inHtml = true;
-      continue;
-    }
-    if (trimmed === "") {
-      flush();
-      skipping = false;
-      continue;
-    }
-    if (HEADING.test(trimmed) || trimmed.startsWith("|")) {
-      flush();
-      skipping = false;
-      continue;
-    }
-    const m = LIST_MARKER.exec(line);
-    if (m) {
-      flush();
-      skipping = UNCHECKED_TASK.test(line.slice(m[0].length));
-      if (skipping) continue;
-      segStart = lineStart + m[0].length;
-      segEnd = lineEnd;
-      continue;
-    }
-    if (skipping) continue;
-    if (segStart < 0) segStart = lineStart;
-    segEnd = lineEnd;
-  }
-  flush();
-  return out;
-}
-var C_EXT = ["js", "jsx", "ts", "tsx", "java", "c", "h", "cc", "cpp", "cs", "go", "rs", "swift", "kt", "css", "scss"];
-var HASH_EXT = ["rb", "sh", "yml", "yaml", "toml"];
-var DASH_EXT = ["sql", "lua"];
-var HTML_EXT = ["html", "hbs", "vue", "svelte", "md"];
-function syntaxFor(path8) {
-  const base = path8.slice(path8.lastIndexOf("/") + 1);
-  const dot = base.lastIndexOf(".");
-  if (dot < 0) return void 0;
-  const ext = base.slice(dot + 1).toLowerCase();
-  if (C_EXT.includes(ext)) return "c";
-  if (ext === "py") return "py";
-  if (HASH_EXT.includes(ext)) return "hash";
-  if (DASH_EXT.includes(ext)) return "dash";
-  if (HTML_EXT.includes(ext)) return "html";
-  return void 0;
-}
-var DIRECTIVES = [
-  "eslint-disable",
-  "eslint-enable",
-  "noqa",
-  "@ts-expect-error",
-  "@ts-ignore",
-  "@ts-nocheck",
-  "prettier-ignore",
-  "istanbul ignore",
-  "c8 ignore",
-  "pylint:",
-  "type: ignore"
-];
-var LICENSE = /^(?:copyright|spdx-license-identifier|licensed under|all rights reserved)/i;
-function isDirective(content) {
-  return DIRECTIVES.some((d) => content.includes(d)) || LICENSE.test(content);
-}
-var SKIPPED_COMMENT_DIRS = /* @__PURE__ */ new Set(["__mocks__", "__snapshots__", "fixtures", "__fixtures__", "dist"]);
-var SKIPPED_BASENAME_MARKERS = [".testsupport.", ".testing.", ".arbitraries."];
-function isSkippedCommentPath(path8) {
-  if (isTestFile(path8)) return true;
-  const segments = path8.split("/");
-  const base = segments[segments.length - 1] ?? "";
-  const dirs = segments.slice(0, -1);
-  return dirs.some((d) => SKIPPED_COMMENT_DIRS.has(d)) || SKIPPED_BASENAME_MARKERS.some((m) => base.includes(m));
-}
-function isWholeSentence(content) {
-  return !new RegExp("^\\p{Ll}", "u").test(content) && /[.!?。！？]["'”’)\]」』»]*$/u.test(content);
-}
-function between(line, from, to) {
-  return trimmedSlice(line, from, to);
-}
-function commentContent(syntax, line, st) {
-  const t = line.trim();
-  switch (syntax) {
-    case "c": {
-      if (st.block) {
-        const close = line.indexOf("*/");
-        let from = line.search(/\S/);
-        if (from < 0) from = line.length;
-        if (line[from] === "*" && line[from + 1] !== "/") {
-          from += 1;
-          if (line[from] === " ") from += 1;
-        }
-        if (close >= 0 && close >= from) {
-          st.block = false;
-          return between(line, from, close);
-        }
-        if (close >= 0) {
-          st.block = false;
-          return "";
-        }
-        return between(line, from, line.length);
-      }
-      if (t.startsWith("//")) {
-        const i = line.indexOf("//");
-        return between(line, i + 2, line.length);
-      }
-      if (t.startsWith("/*")) {
-        const i = line.indexOf("/*");
-        let from = i + 2;
-        if (line[from] === "*" && line[from + 1] !== "/") from += 1;
-        const close = line.indexOf("*/", from);
-        if (close >= 0) return between(line, from, close);
-        st.block = true;
-        return between(line, from, line.length);
-      }
-      return void 0;
-    }
-    case "hash":
-    case "py": {
-      if (syntax === "py" && t.startsWith("#")) {
-        let i = line.indexOf("#");
-        while (line[i] === "#") i++;
-        return between(line, i, line.length);
-      }
-      if (syntax === "hash" && t.startsWith("#")) {
-        let i = line.indexOf("#");
-        while (line[i] === "#") i++;
-        return between(line, i, line.length);
-      }
-      return void 0;
-    }
-    case "dash": {
-      if (t.startsWith("--")) return between(line, line.indexOf("--") + 2, line.length);
-      return void 0;
-    }
-    case "html": {
-      if (st.block) {
-        const close = line.indexOf("-->");
-        if (close >= 0) {
-          st.block = false;
-          return between(line, 0, close);
-        }
-        return between(line, 0, line.length);
-      }
-      if (t.startsWith("<!--")) {
-        const from = line.indexOf("<!--") + 4;
-        const close = line.indexOf("-->", from);
-        if (close >= 0) return between(line, from, close);
-        st.block = true;
-        return between(line, from, line.length);
-      }
-      return void 0;
-    }
-  }
-}
-function commentLines(file2) {
-  const syntax = syntaxFor(file2.path);
-  if (!syntax) return [];
-  const out = [];
-  const lines = file2.patch.split("\n");
-  let inHunk = false;
-  let newLine = 0;
-  let st = { block: false, doc: false, docPending: [] };
-  const endHunk = () => {
-    st = { block: false, doc: false, docPending: [] };
-  };
-  for (const raw of lines) {
-    const hh = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(raw);
-    if (hh) {
-      endHunk();
-      inHunk = true;
-      newLine = Number(hh[1]);
-      continue;
-    }
-    if (!inHunk) continue;
-    const prefix = raw[0];
-    if (prefix === "\\" || prefix === "-") continue;
-    const body = raw.slice(1).replace(/\r$/, "");
-    const lineNo = newLine;
-    newLine++;
-    if (prefix !== "+") {
-      if (syntax !== "py") commentContent(syntax, body, st);
-      continue;
-    }
-    if (syntax === "py") {
-      const t = body.trim();
-      if (st.doc) {
-        const close = body.indexOf('"""');
-        if (close >= 0) {
-          st.docPending.push({ content: between(body, 0, close), line: lineNo });
-          for (const p of st.docPending) out.push(withShebangMark(p, lineNo));
-          st.doc = false;
-          st.docPending = [];
-        } else {
-          st.docPending.push({ content: between(body, 0, body.length), line: lineNo });
-        }
-        continue;
-      }
-      if (t.startsWith('"""')) {
-        const from = body.indexOf('"""') + 3;
-        const close = body.indexOf('"""', from);
-        if (close >= 0) {
-          out.push({ content: between(body, from, close), line: lineNo });
-        } else {
-          st.doc = true;
-          st.docPending = [{ content: between(body, from, body.length), line: lineNo }];
-        }
-        continue;
-      }
-    }
-    const content = commentContent(syntax, body, st);
-    if (content === void 0) continue;
-    if (lineNo === 1 && body.trim().startsWith("#!")) continue;
-    out.push({ content, line: lineNo });
-  }
-  return out;
-}
-function withShebangMark(p, _last) {
-  return p;
-}
-function fieldProvenance(context, location) {
-  return context.change.provenance.find((p) => p.location === location) ?? { provider: "github", location };
-}
-function extractCandidates(context) {
-  const raw = [];
-  const { change } = context;
-  for (const claim2 of change.claims) {
-    const text = claim2.text.trim();
-    if (text) raw.push({ text, provenance: claim2.provenance });
-  }
-  if (change.title) {
-    const prov = fieldProvenance(context, "title");
-    for (const text of splitProse(change.title)) raw.push({ text, provenance: prov });
-  }
-  if (change.description) {
-    const prov = fieldProvenance(context, "description");
-    for (const text of splitProse(change.description)) raw.push({ text, provenance: prov });
-  }
-  for (const commit of change.commits) {
-    for (const text of splitProse(commit.message)) raw.push({ text, provenance: commit.provenance });
-  }
-  for (const file2 of change.files) {
-    if (isSkippedCommentPath(file2.path)) continue;
-    for (const { content, line } of commentLines(file2)) {
-      if (!content || isDirective(content) || !isWholeSentence(content)) continue;
-      raw.push({
-        text: content,
-        provenance: { ...file2.provenance, location: `${file2.path}:${line}` }
-      });
-    }
-  }
-  const seen = /* @__PURE__ */ new Set();
-  const unique = [];
-  for (const r of raw) {
-    if (seen.has(r.text)) continue;
-    seen.add(r.text);
-    unique.push(r);
-  }
-  const capped = unique.length > CANDIDATE_CAP;
-  const kept = capped ? unique.slice(0, CANDIDATE_CAP) : unique;
-  const candidates = kept.map((r, i) => ({ id: `c${i + 1}`, text: r.text, provenance: r.provenance }));
-  return capped ? { candidates, truncated: { file: "<candidates>", reason: "candidate-cap" } } : { candidates };
 }
 
 // packages/ce/src/context/redact.ts
@@ -34378,18 +34409,18 @@ function loadFixtures(dir) {
     const has = (m, k) => Object.prototype.hasOwnProperty.call(m, k);
     const texts = /* @__PURE__ */ new Map();
     for (const c of built.context.candidates) {
-      const isCli = c.provenance.provider === "cli";
-      texts.set(c.text, (texts.get(c.text) ?? false) || isCli);
+      const isDeclared = isDeclaredCandidate(c);
+      texts.set(c.text, (texts.get(c.text) ?? false) || isDeclared);
     }
-    for (const [text, isCli] of texts) {
-      if (isCli) {
+    for (const [text, isDeclared] of texts) {
+      if (isDeclared) {
         if (has(labels.isBehavior, text)) {
           return { ok: false, kind: "unknown-label", fixtureId: id, candidateText: text, label: "isBehavior" };
         }
       } else if (!has(labels.isBehavior, text)) {
         return { ok: false, kind: "unlabelled-candidate", fixtureId: id, candidateText: text, missing: "isBehavior" };
       }
-      if (isCli || labels.isBehavior[text] === true) {
+      if (isDeclared || labels.isBehavior[text] === true) {
         for (const missing of ["runtimeObservable", "checksAdequate", "surface"]) {
           if (!has(labels[missing], text)) {
             return { ok: false, kind: "unlabelled-candidate", fixtureId: id, candidateText: text, missing };
@@ -34613,7 +34644,7 @@ async function identifyClaims(context, settings, gateway) {
     cuts: []
   };
   for (const candidate of context.candidates) {
-    if (candidate.provenance.provider === "cli") {
+    if (isDeclaredCandidate(candidate)) {
       result.claims.push({
         id: candidate.id,
         text: candidate.text,
@@ -34929,9 +34960,9 @@ async function runEval(options) {
       const context = contexts[index];
       const { labels } = file2;
       for (const candidate of context.candidates) {
-        const isCli = candidate.provenance.provider === "cli";
-        let ask = isCli;
-        if (!isCli) {
+        const isDeclared = isDeclaredCandidate(candidate);
+        let ask = isDeclared;
+        if (!isDeclared) {
           const { request: request2 } = buildClassificationRequest(context, candidate);
           const response2 = await gateway.ask(request2);
           noteModel(response2.model);

@@ -121,6 +121,22 @@ describe('loadFixtures', () => {
     });
   });
 
+  it('rejects isBehavior on a declared section candidate', () => {
+    const f = fixture('a');
+    const declared = 'Saving shows a toast.';
+    f.change.description = `${BEHAVIOR}\n\n## Claims\n- ${declared}\n`;
+    f.labels.isBehavior[declared] = true;
+    for (const k of ['runtimeObservable', 'checksAdequate'] as const) f.labels[k][declared] = true;
+    f.labels.surface[declared] = 'browser_ui';
+    write('a.json', f);
+    expect(loadFixtures(dir)).toMatchObject({
+      ok: false,
+      kind: 'unknown-label',
+      candidateText: declared,
+      label: 'isBehavior',
+    });
+  });
+
   it('rejects isBehavior on a cli candidate', () => {
     const f = fixture('a');
     f.change.claims = [CLI_CLAIM];
