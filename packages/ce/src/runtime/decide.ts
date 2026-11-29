@@ -222,6 +222,16 @@ function toRelativePath(url: string): string {
   return stripped === '' || /^[?#]/.test(stripped) ? `/${stripped}` : stripped;
 }
 
+/** Page-text blocks for the `text:` section: redact, cut, dedup, rank, then cap. */
+export function selectTextBlocks(input: {
+  blocks: readonly string[];
+  changeTerms: ReadonlySet<string>;
+  fixtureValues: readonly string[];
+  redactText?: (text: string) => string;
+}): string[] {
+  return input.blocks.map((block) => sanitizeText(block, { maxLength: PATH_TEXT_LIMIT, fixtureValues: [] }));
+}
+
 /**
  * Pure state text of the decision request. Nothing in it varies between runs of the same
  * scenario: the page is a path (never scheme, host or port) and the history is a fixed format.
