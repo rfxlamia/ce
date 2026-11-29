@@ -139,8 +139,14 @@ function scriptedGateway(answer: 'done' | 'click' | 'throw' = 'done'): JevGatewa
   };
 }
 
-function claim(id: string, text: string): Claim {
-  return { id, text, probability: 0.9, declared: false, provenance: { provider: 'cli' } } as unknown as Claim;
+function claim(id: string, text: string, probability: number | null = 0.9): Claim {
+  return {
+    id,
+    text,
+    probability,
+    declared: probability === null,
+    provenance: { provider: 'cli' },
+  } as unknown as Claim;
 }
 
 function perClaim(claimId: string, surface: Surface, needed: boolean, observable: number): PerClaimAssessment {
@@ -374,12 +380,64 @@ describe('selectClaim', () => {
   const claims = [claim('a', 'claim a'), claim('b', 'claim b'), claim('c', 'claim c')];
 
   it('prefers a needed browser_ui Claim over a higher-scoring one that is not needed', () => {
+    // a scores 0.99 * 0.99. b scores 0.5 * 0.4. The needed pool still wins.
+    const ranked = [
+      claim('a', 'claim a', 0.99),
+      claim('b', 'claim b', 0.5),
+      claim('c', 'claim c', 0.99),
+    ];
     const assessment = assessmentOf([
       perClaim('a', 'browser_ui', false, 0.99),
       perClaim('b', 'browser_ui', true, 0.4),
       perClaim('c', 'http_api', true, 0.95),
     ]);
-    expect(selectClaim(claims, assessment)).toMatchObject({ status: 'identified', text: 'claim b' });
+    expect(selectClaim(ranked, assessment)).toMatchObject({ status: 'identified', text: 'claim b' });
+  });
+
+  it('selects the needed browser_ui Claim with the higher is_behavior product', () => {
+    const ranked = [
+      claim('c1', 'vague title', 0.84),
+      claim('c2', 'concrete behavior', 0.93),
+      claim('c6', 'another heading', 0.85),
+    ];
+    const assessment = assessmentOf([
+      perClaim('c1', 'browser_ui', true, 0.94),
+      perClaim('c2', 'browser_ui', true, 0.93),
+      perClaim('c6', 'browser_ui', true, 0.94),
+    ]);
+    expect(selectClaim(ranked, assessment)).toMatchObject({
+      status: 'identified',
+      claim: { id: 'c2' },
+      text: 'concrete behavior',
+    });
+  });
+
+  it('counts a declared Claim as probability 1', () => {
+    const ranked = [
+      claim('declared', 'declared claim', null),
+      claim('classified', 'classified claim', 0.9),
+    ];
+    const assessment = assessmentOf([
+      perClaim('declared', 'browser_ui', true, 0.8),
+      perClaim('classified', 'browser_ui', true, 0.85),
+    ]);
+    expect(selectClaim(ranked, assessment)).toMatchObject({
+      status: 'identified',
+      claim: { id: 'declared' },
+      text: 'declared claim',
+    });
+  });
+
+  it('keeps the first Claim when selection scores are equal', () => {
+    const ranked = [
+      claim('a', 'claim a', 0.8),
+      claim('b', 'claim b', 0.5),
+    ];
+    const assessment = assessmentOf([
+      perClaim('a', 'browser_ui', true, 0.5),
+      perClaim('b', 'browser_ui', true, 0.8),
+    ]);
+    expect(selectClaim(ranked, assessment)).toMatchObject({ status: 'identified', text: 'claim a' });
   });
 
   it('falls back to the highest runtimeObservable browser_ui Claim when none is needed', () => {
