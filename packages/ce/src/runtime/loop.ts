@@ -334,6 +334,8 @@ export async function runLoop(input: RunLoopInput): Promise<LoopResult> {
     url: redact(source.url),
     title: redact(source.title),
     navigation: source.navigation.map(redact),
+    // Page text stays inside the loop. Published copies, including LoopStageError.partial, carry none.
+    textBlocks: [],
     elements: source.elements.map((element) => {
       const copy = { ...element, name: redact(element.name), locator: redact(element.locator) };
       if (element.href !== undefined) copy.href = redact(element.href);

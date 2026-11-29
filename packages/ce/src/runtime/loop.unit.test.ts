@@ -9,7 +9,7 @@ import { finalImageQuestions } from '../jev/catalog.js';
 import { JEV_IMAGE_MAX_SIDE, pngDimensions } from '../jev/limits.js';
 import { pngHeader } from '../jev/limits.testsupport.js';
 import { GatewayTestSupport } from './gateway.testsupport.js';
-import { runLoop, type LoopResult, type RunLoopInput } from './loop.js';
+import { LoopStageError, runLoop, type LoopResult, type RunLoopInput } from './loop.js';
 import type { ActionableElementSnapshot } from './observe.js';
 import { FINAL_SCREENSHOT_MAX_HEIGHT } from './constants.js';
 import type { PlaywrightPage, PlaywrightScreenshotOptions } from './playwright-types.js';
@@ -37,6 +37,8 @@ interface LuPageOptions {
   pageSize?: [number, number];
   /** PNG header written for the `*-final.png` capture (real IHDR dimensions). */
   finalPng?: Uint8Array;
+  /** Visible text blocks returned with the element snapshot. */
+  texts?: readonly string[];
 }
 
 interface LuPage {
@@ -83,7 +85,8 @@ function luFakePage(options: LuPageOptions = {}): LuPage {
       if (options.pageSize !== undefined && typeof script === 'string' && script.includes('scrollHeight')) {
         return options.pageSize;
       }
-      return luSnapshots(clicks);
+      if (typeof script === 'string' && script.includes('values.some')) return [];
+      return { elements: luSnapshots(clicks), texts: options.texts ?? [] };
     },
     screenshot: async (opts?: PlaywrightScreenshotOptions) => {
       shots += 1;
@@ -437,6 +440,26 @@ describe('runLoop unit tests', () => {
     expect(partial?.observations.length).toBeGreaterThanOrEqual(1);
     expect(partial?.steps.length).toBeGreaterThanOrEqual(1);
     expect(await luExists(path.join(runDir, 'step-0.png'))).toBe(true);
+  });
+
+  it('AC21 publishes no page text on success or on LoopStageError', async () => {
+    const note = 'Private note.';
+    const done = luFakePage({ texts: [note] });
+    const doneGateway = new GatewayTestSupport({ inner: luScriptedGateway(['done']) });
+    const result = await luRun(done, doneGateway);
+    for (const observation of result.observations) {
+      expect(observation.textBlocks ?? []).toEqual([]);
+    }
+    for (const step of result.steps) {
+      expect(step.observation.textBlocks ?? []).toEqual([]);
+    }
+    expect(JSON.stringify(result)).not.toContain(note);
+
+    const crashing = luFakePage({ texts: [note], crashAfterClick: true });
+    const crashGateway = new GatewayTestSupport({ inner: luScriptedGateway(['click']) });
+    const error = await luRun(crashing, crashGateway).catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(LoopStageError);
+    expect(JSON.stringify((error as LoopStageError).partial)).not.toContain(note);
   });
 
   it('turns a multipart 400 JevImageError into finalImageError, no Box and a Text_Signals finalState', async () => {
