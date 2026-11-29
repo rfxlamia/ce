@@ -225,18 +225,19 @@ function toRelativePath(url: string): string {
 /** Cumulative cap on page-text blocks. A block that would pass it is dropped with every block after it. */
 const TEXT_TOTAL_LIMIT = 2000;
 
-/** Page-text blocks for the `text:` section: redact, cut, dedup, rank, then cap. */
+/**
+ * Page-text blocks for the `text:` section: redact, cut, dedup, rank, then cap.
+ * The cap counts the lengths of the blocks as they appear in the state.
+ */
 export function selectTextBlocks(input: {
   blocks: readonly string[];
   changeTerms: ReadonlySet<string>;
   fixtureValues: readonly string[];
   redactText?: (text: string) => string;
 }): string[] {
-  // The budget is the length after redaction and before the per-block cut, so a block
-  // longer than the remaining room drops itself and every later block (AC7).
   const redactFixtures = createRedactor(input.fixtureValues);
   const seen = new Set<string>();
-  const prepared: { text: string; weight: number; index: number }[] = [];
+  const prepared: { text: string; index: number }[] = [];
   let index = 0;
   for (const block of input.blocks) {
     const at = index;
@@ -245,7 +246,7 @@ export function selectTextBlocks(input: {
     const text = sanitizeText(redacted, { maxLength: PATH_TEXT_LIMIT, fixtureValues: [] });
     if (seen.has(text)) continue;
     seen.add(text);
-    prepared.push({ text, weight: redacted.length, index: at });
+    prepared.push({ text, index: at });
   }
   // Stable on ties: equal proximity keeps document order.
   prepared.sort(
@@ -254,9 +255,9 @@ export function selectTextBlocks(input: {
   const selected: string[] = [];
   let used = 0;
   for (const item of prepared) {
-    if (used + item.weight > TEXT_TOTAL_LIMIT) break;
+    if (used + item.text.length > TEXT_TOTAL_LIMIT) break;
     selected.push(item.text);
-    used += item.weight;
+    used += item.text.length;
   }
   return selected;
 }

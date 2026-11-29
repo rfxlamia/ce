@@ -50,7 +50,7 @@ describe('decision state page text', () => {
     expect(selected[0]).toHaveLength(200);
   });
 
-  it('AC7 keeps blocks while their lengths sum to 2000 and drops the tail', () => {
+  it('AC7 caps the sum of post-cut block lengths at 2000 and drops the tail', () => {
     const blocks = Array.from({ length: 30 }, (_, index) => `${String(index).padStart(2, '0')}${'x'.repeat(98)}`);
     const selected = selectTextBlocks({ blocks, changeTerms: new Set(), fixtureValues: [] });
     expect(selected).toEqual(blocks.slice(0, 20));
@@ -61,7 +61,23 @@ describe('decision state page text', () => {
     const wide = ['a'.repeat(1500), 'b'.repeat(600), 'c'.repeat(10)];
     expect(selectTextBlocks({ blocks: wide, changeTerms: new Set(), fixtureValues: [] })).toEqual([
       `${'a'.repeat(199)}…`,
+      `${'b'.repeat(199)}…`,
+      'c'.repeat(10),
     ]);
+
+    const oversized = Array.from({ length: 11 }, (_, index) => `${String(index).padStart(2, '0')}${'y'.repeat(498)}`);
+    const oversizedSelected = selectTextBlocks({
+      blocks: [...oversized, 'ok'],
+      changeTerms: new Set(),
+      fixtureValues: [],
+    });
+    const kept = oversized.slice(0, 10).map((block) => `${block.slice(0, 199)}…`);
+    expect(oversizedSelected).toEqual(kept);
+    expect(oversizedSelected.every((block) => block.length === 200)).toBe(true);
+    expect(oversizedSelected.reduce((sum, block) => sum + block.length, 0)).toBe(2000);
+    expect(oversizedSelected).not.toContain(`${oversized[10]!.slice(0, 199)}…`);
+    expect(oversizedSelected).not.toContain(oversized[10]);
+    expect(oversizedSelected).not.toContain('ok');
   });
 
   it('AC10 drops duplicate blocks', () => {
