@@ -24,7 +24,7 @@ const fsSnapshots: ActionableElementSnapshot[] = [
   { tag: 'button', role: 'button', name: 'Beta', visible: true, enabled: true, cssPath: 'html > body > button:nth-of-type(2)', id: 'beta' },
 ];
 
-function fsFakePage(): PlaywrightPage {
+function fsFakePage(texts?: readonly string[]): PlaywrightPage {
   const locator = {
     count: async () => 1,
     click: async () => undefined,
@@ -39,7 +39,8 @@ function fsFakePage(): PlaywrightPage {
     title: async () => 'Final state',
     locator: () => locator,
     goto: async () => undefined,
-    evaluate: async () => fsSnapshots,
+    // Legacy callers return the element array. A texts option returns the page-script shape.
+    evaluate: async () => (texts === undefined ? fsSnapshots : { elements: fsSnapshots, texts: [...texts] }),
     screenshot: async (options?: { path?: string }) => {
       const bytes = new Uint8Array([137, 80, 78, 71]);
       if (options?.path !== undefined) await writeFile(options.path, bytes);
@@ -286,6 +287,35 @@ describe('Property 22: examples', () => {
       expect(result.finalState).toBe('reached');
       expect(result.finalImageError).toBe('bad_request');
       expect(result.subjectBox).toBeUndefined();
+    } finally {
+      await rm(runDir, { recursive: true, force: true });
+    }
+  });
+
+  it('AC18: the final image overrides a text-driven reach', async () => {
+    const claim = 'the saved report is visible';
+    const runDir = await mkdtemp(path.join(os.tmpdir(), 'ce-loop-final-'));
+    try {
+      const gateway = new GatewayTestSupport({
+        inner: fsScriptedGateway({ earlyDom: [], terminal: 'reached', reachedDom: 0.8 }),
+        finalImage: { stateReached: 0.1 },
+      });
+      const result = await runLoop({
+        page: fsFakePage([claim, 'saved report is visible']),
+        gateway,
+        claim,
+        changeTerms: new Set(['saved', 'report']),
+        targetOrigin: ORIGIN,
+        routes: [],
+        fixtures: {},
+        maxSteps: 3,
+        timeBudgetMs: 1_000_000,
+        runDir,
+        clock: fsFakeClock(),
+      });
+      expect(result.finalSignals.stateReachedDom).toBe(0.8);
+      expect(result.finalSignals.stateReached).toBe(0.1);
+      expect(result.finalState).toBe('not_reached');
     } finally {
       await rm(runDir, { recursive: true, force: true });
     }
