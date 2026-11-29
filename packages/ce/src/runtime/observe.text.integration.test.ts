@@ -1,0 +1,50 @@
+// Integration test of visible text collection in observe() (task T1).
+// Real Chromium, static markup. No Jev call, no API key.
+
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { launchChromiumForTest, type TestBrowser } from './chromium.testsupport.js';
+import { observe } from './observe.js';
+import type { PlaywrightPage } from './playwright-types.js';
+
+interface TestPage {
+  setContent(html: string): Promise<void>;
+  close(): Promise<void>;
+}
+
+function documentHtml(body: string): string {
+  return `<!doctype html><html><head><title>t</title></head><body>${body}</body></html>`;
+}
+
+let browser: TestBrowser;
+
+beforeAll(async () => {
+  browser = await launchChromiumForTest();
+}, 120000);
+
+afterAll(async () => {
+  await browser?.close();
+});
+
+async function observeBody(body: string) {
+  const page = (await browser.newPage({ viewport: { width: 800, height: 600 } })) as TestPage;
+  try {
+    await page.setContent(documentHtml(body));
+    return await observe({
+      page: page as unknown as PlaywrightPage,
+      step: 0,
+      targetOrigin: 'http://localhost:3000',
+      fixtureKeys: [],
+    });
+  } finally {
+    await page.close();
+  }
+}
+
+describe('observe text blocks', () => {
+  it('AC2: inline links stay in their paragraph', async () => {
+    const observation = await observeBody('<p>See the <a href="#x">latest report</a> page.</p>');
+    expect(observation.textBlocks).toEqual(['See the latest report page.']);
+    const link = observation.elements.find((element) => element.role === 'link');
+    expect(link?.name).toBe('latest report');
+  }, 60000);
+});

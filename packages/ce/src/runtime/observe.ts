@@ -34,6 +34,8 @@ export interface Observation {
   title: string;
   domDigest: string;
   elements: ObservedElement[];
+  /** Collapsed visible text blocks in document order, not cut. Absent means none. */
+  textBlocks?: string[];
   /** Absolute, on-origin URLs of the Navigation_Options of this step (Requirement 1.11). */
   navigation: string[];
   /** Path relative to the Run_Dir. */
@@ -246,6 +248,38 @@ const SNAPSHOT_SCRIPT = String.raw`(() => {
     return parts.join(' > ');
   };
   const count = (selector) => { try { return doc.querySelectorAll(selector).length; } catch (e) { return 0; } };
+  const MAX_TEXT_NODES = 2000;
+  const ownerOf = (node) => {
+    let el = node.parentElement;
+    while (el && el !== doc.documentElement) {
+      if (getComputedStyle(el).display !== 'inline') return el;
+      el = el.parentElement;
+    }
+    return null;
+  };
+  const collectTexts = () => {
+    const body = doc.body;
+    if (!body) return [];
+    const walker = doc.createTreeWalker(body, NodeFilter.SHOW_TEXT);
+    const owners = [];
+    const parts = new Map();
+    let seen = 0;
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      seen += 1;
+      if (seen > MAX_TEXT_NODES) break;
+      const owner = ownerOf(node);
+      if (!owner) continue;
+      const previous = parts.get(owner);
+      if (previous === undefined) owners.push(owner);
+      parts.set(owner, (previous || '') + (node.nodeValue || ''));
+    }
+    const texts = [];
+    for (const owner of owners) {
+      const text = collapse(parts.get(owner));
+      if (text) texts.push(text);
+    }
+    return texts;
+  };
   const out = [];
   for (const el of Array.from(doc.querySelectorAll('*'))) {
     const role = roleOf(el);
@@ -267,7 +301,7 @@ const SNAPSHOT_SCRIPT = String.raw`(() => {
     if (tag === 'a' && el.hasAttribute('href')) snap.href = el.href;
     out.push(snap);
   }
-  return out;
+  return { elements: out, texts: collectTexts() };
 })()`;
 
 function escapeSelectorValue(value: string): string {
@@ -358,13 +392,34 @@ function originOf(url: string): string | undefined {
   }
 }
 
+interface PageSnapshot {
+  elements: ActionableElementSnapshot[];
+  texts: string[];
+}
+
+/** Legacy fakes return the element array. The page script returns `{ elements, texts }`. */
+function normalizePageSnapshot(value: unknown): PageSnapshot {
+  if (Array.isArray(value)) return { elements: value as ActionableElementSnapshot[], texts: [] };
+  if (value !== null && typeof value === 'object') {
+    const record = value as { elements?: unknown; texts?: unknown };
+    const elements = Array.isArray(record.elements) ? (record.elements as ActionableElementSnapshot[]) : [];
+    const texts = Array.isArray(record.texts) ? record.texts.filter((item): item is string => typeof item === 'string') : [];
+    return { elements, texts };
+  }
+  return { elements: [], texts: [] };
+}
+
 /**
  * Observes the page as a list of Actionable_Elements. Never reads an input value and
  * never writes page text into question text. The screenshot is attached by the loop.
  */
 export async function observe(options: ObserveOptions): Promise<Omit<Observation, 'screenshot'>> {
   const { page, step, targetOrigin, fixtureKeys } = options;
-  const snapshots = await page.evaluate(SNAPSHOT_SCRIPT as unknown as () => ActionableElementSnapshot[]);
+  const raw = await page.evaluate(
+    SNAPSHOT_SCRIPT as unknown as () => ActionableElementSnapshot[] | { elements: ActionableElementSnapshot[]; texts?: unknown },
+  );
+  const pageSnapshot = normalizePageSnapshot(raw);
+  const snapshots = pageSnapshot.elements;
 
   const lowerNames = snapshots.map((s) => s.name.toLowerCase());
   const elements: ObservedElement[] = snapshots.map((snap, index) => {
@@ -401,6 +456,7 @@ export async function observe(options: ObserveOptions): Promise<Omit<Observation
     title: sanitizeText(await page.title(), { fixtureValues: [] }),
     domDigest: computeDomDigest(elements),
     elements,
+    textBlocks: pageSnapshot.texts.map((text) => collapse(text)).filter((text) => text.length > 0),
     navigation,
   };
 }
