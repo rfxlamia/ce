@@ -542,6 +542,7 @@ export async function runLoop(input: RunLoopInput): Promise<LoopResult> {
         history,
         targetOrigin,
         fixtureValues,
+        changeTerms,
       });
       let response: Jev_Response | typeof STOPPED;
       try {

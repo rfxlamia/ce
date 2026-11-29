@@ -295,13 +295,21 @@ export function buildDecisionRequest(input: {
   targetOrigin: string;
   /** Redactor input only; never embedded in the text. */
   fixtureValues: readonly string[];
+  changeTerms: ReadonlySet<string>;
+  /** Applied after the fixture Redactor and before the per-block cut. */
+  redactText?: (text: string) => string;
 }): Jev_Request {
   const redact = createRedactor(input.fixtureValues);
   const state = buildStateText({
     claim: redact(input.claim.replace(/[\s\p{Cc}]+/gu, ' ').trim()),
     path: redact(toRelativePath(input.observation.url)),
     title: redact(input.observation.title),
-    text: [],
+    text: selectTextBlocks({
+      blocks: input.observation.textBlocks ?? [],
+      changeTerms: input.changeTerms,
+      fixtureValues: input.fixtureValues,
+      redactText: input.redactText,
+    }),
     history: input.history.map((entry) => ({ ...entry, description: redact(entry.description) })),
   });
   return {
