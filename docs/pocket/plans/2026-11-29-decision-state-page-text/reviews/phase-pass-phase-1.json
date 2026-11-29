@@ -1,0 +1,88 @@
+{
+  "phase_key": "phase-1",
+  "phase_file": "execution-plan/index.md",
+  "timestamp": "2026-11-29T11:03:45Z",
+  "reviewer_mode": "read-only",
+  "findings": [
+    {
+      "severity": "Minor",
+      "category": "spec-level gap",
+      "for_task": "T3",
+      "file": "packages/ce/src/runtime/capability.test.ts",
+      "summary": "AC14 (configured pattern ORD-\\d{6} reaching the decision state) is proven only piecewise; no single test runs the real makeRedactText with context.redact through capability.run() into request.state.",
+      "evidence": "run/redact-text.test.ts 'redacts a configured pattern and an env secret' (real factory, string only); run/pipeline.test.ts 'withDefaults supplies a working makeRedactText factory...' (wiring); runtime/capability.test.ts 'calls makeRedactText once per run and puts its output in the decision state' (stub factory replacing 'SECRET'). Each link holds and the chain composes (capability passes the run's config, asserted via mock.calls[0][0] === config), but the end-to-end AC14 sentence has no direct assertion.",
+      "fix": "Optional: in capability.test.ts pass the real makeRedactText from run/redact-text.ts, config.context.redact = ['ORD-\\\\d{6}'], page text 'Order ORD-123456 placed.', and assert every captured state lacks 'ORD-123456'."
+    },
+    {
+      "severity": "Minor",
+      "category": "integration mismatch",
+      "for_task": "T3",
+      "file": "packages/ce/src/runtime/decide.text.test.ts",
+      "summary": "Two redaction markers coexist in the text: section: the fixture Redactor emits '[redacted]', the injected redactText (context/redact via config/secrets REDACTED) emits '[REDACTED]'. The AC15 test uses a lowercase stand-in redactor, so the real marker at the 200-char cut boundary is not exercised.",
+      "evidence": "config/secrets.ts: export const REDACTED = '[REDACTED]'; decide.text.test.ts AC15 uses redactText: (text) => text.replaceAll(token, '[redacted]'). Both markers are 10 chars and redaction precedes sanitizeText, so the AC15 guarantee (secret never present, marker whole or cut only by the trailing ellipsis) still holds; the gap is test realism and state consistency, not a leak.",
+      "fix": "Optional: add an AC15 variant that uses makeRedactText({context:{redact:[]}}, {OPENROUTER_API_KEY: token}) as redactText, or note the two marker spellings in ADR 0003."
+    },
+    {
+      "severity": "Minor",
+      "category": "spec-level gap",
+      "for_task": "T3",
+      "file": "packages/ce/src/runtime/loop.unit.test.ts",
+      "summary": "AC21 'run.json is unchanged' has no explicit assertion, and the loop AC21 test does not first assert that the note actually reached a decision state (non-vacuity rests on capability.test's fakePage proving texts reach the state).",
+      "evidence": "loop.unit.test.ts 'AC21 publishes no page text on success or on LoopStageError' checks observations/steps/partial only. schemas/run.schema.json and evidence/ are absent from git diff 2619fed..330ad15 --stat (schema guarded by its staleness test); capability.ts still maps observations to {step, screenshot}.",
+      "fix": "Optional: in the AC21 test, capture request.state via the gateway and assert it contains the note before asserting the published copies do not."
+    },
+    {
+      "severity": "Minor",
+      "category": "cross-file regression",
+      "for_task": "T1",
+      "file": "packages/ce/src/runtime/loop.ts",
+      "summary": "settle() polls computeDomDigest((await observeRaw(currentStep)).elements); since T1 the same SNAPSHOT_SCRIPT also runs the text collector (up to 2000 text nodes, getComputedStyle per owner) on every settle poll, whose texts are discarded.",
+      "evidence": "loop.ts:360 computeDigest uses observeRaw → observe → SNAPSHOT_SCRIPT, which now returns { elements, texts } after collectTexts(). Bounded and correct, but extra per-poll cost not mentioned in ADR 0003 'Cost'.",
+      "fix": "Optional: accept and mention in ADR 0003, or let observe() take a flag that skips text collection for digest-only polls."
+    }
+  ],
+  "ac_coverage": {
+    "AC1": "packages/ce/src/runtime/dropdown-modal.loop.integration.test.ts:'AC1: the first decision state lists the demo heading' (amended to 'Demo application')",
+    "AC2": "packages/ce/src/runtime/observe.text.integration.test.ts:'AC2: inline links stay in their paragraph'",
+    "AC3": "packages/ce/src/runtime/observe.text.integration.test.ts:'AC3: hidden text is excluded'",
+    "AC4": "packages/ce/src/runtime/observe.text.integration.test.ts:'AC4: form control text is never read'",
+    "AC5": "packages/ce/src/runtime/observe.text.integration.test.ts:'AC5: blocks equal to actionable names are dropped'",
+    "AC6": "packages/ce/src/runtime/decide.text.test.ts:'AC6 cuts one block to 200 characters ending with an ellipsis'",
+    "AC7": "packages/ce/src/runtime/decide.text.test.ts:'AC7 caps the sum of post-cut block lengths at 2000 and drops the tail'",
+    "AC8": "packages/ce/src/runtime/decide.text.test.ts:'AC8 ranks blocks by change terms and keeps equal scores in document order'",
+    "AC9": "packages/ce/src/runtime/decide.text.test.ts:'AC9 rank keeps non-ASCII blocks in document order' + observe.text.integration.test.ts:'AC9 order: CJK paragraphs stay in document order'",
+    "AC10": "packages/ce/src/runtime/decide.text.test.ts:'AC10 drops duplicate blocks'",
+    "AC11": "packages/ce/src/runtime/decide.text.test.ts:'AC11 empty follows the text heading directly with history'",
+    "AC12": "packages/ce/src/runtime/dropdown-modal.loop.integration.test.ts:'AC12: two runs of the theme scenario capture the same state sequence'; recordings replay green in dropdown-modal.loop.integration.test.ts, run/pipeline.e2e.test.ts, run/pipeline.bundle.integration.test.ts",
+    "AC13": "packages/ce/src/runtime/decide.text.test.ts:'AC13 redacts fixture values before the block is emitted'",
+    "AC14": "piecewise: run/redact-text.test.ts:'redacts a configured pattern and an env secret' + run/pipeline.test.ts:'supplies a working makeRedactText factory when no capabilities are injected' + runtime/capability.test.ts:'calls makeRedactText once per run and puts its output in the decision state' (see Minor finding)",
+    "AC15": "packages/ce/src/runtime/decide.text.test.ts:'AC15 redacts a secret before the per-block cut' (stand-in redactor; see Minor finding)",
+    "AC16": "packages/ce/src/runtime/observe.text.integration.test.ts:'AC16: collector failure leaves elements intact'",
+    "AC17": "packages/ce/src/runtime/decide.text.test.ts:'AC17 quotes a forged history line and keeps page text out of the questions'",
+    "AC18": "packages/ce/src/runtime/loop.finalstate.property.test.ts:'AC18: the final image overrides a text-driven reach'",
+    "AC19": "packages/ce/src/runtime/observe.text.integration.test.ts:'AC19: display contents wrapper still yields its text'",
+    "AC20": "packages/ce/src/runtime/observe.text.integration.test.ts:'AC20: a br does not fuse the words around it'",
+    "AC21": "packages/ce/src/runtime/loop.unit.test.ts:'AC21 publishes no page text on success or on LoopStageError'; run.json unchanged evidenced by unchanged schemas/run.schema.json + evidence/ (no explicit test; see Minor finding)",
+    "AC22": "packages/ce/src/runtime/layering.test.ts:'AC22 flags a value import from context and allows import type' (scans runtime/ sources) + runtime/capability.test.ts:'with no factory, redacts only fixture values and the run still resolves'"
+  },
+  "integration_checks": {
+    "observe_to_decision_flow": "PASS: single decision site loop.ts:542 buildDecisionRequest receives the raw (unpublished) observation, changeTerms and input.redactText; observation is reassigned from observeRaw on step 0 (loop.ts:525) and after each action (loop.ts:637); no retry path builds a request elsewhere.",
+    "pipeline_wiring": "PASS: pipeline.ts withDefaults passes makeRedactText into createBrowserCapability (the only non-test constructor); capability.run() calls deps.makeRedactText(config, deps.env) once and sets loopInput.redactText.",
+    "published_copies": "PASS: publish()/redactObservation sets textBlocks: [] for observations, steps[*].observation; fail() builds LoopStageError.partial from those same published arrays.",
+    "redaction_order": "PASS: selectTextBlocks applies fixture Redactor -> redactText -> sanitizeText(200) -> dedup -> rank -> cap, matching the T2 documented order after T3.",
+    "architecture": "PASS: no value import from context/ in runtime/ (only import type); jev/catalog.ts, outcome/, schemas/, examples/, .kiro/, docs/journal/ have empty diff 2619fed..330ad15; action/dist rebuilt with the new code.",
+    "redactor_parity": "PASS: run/redact-text.ts builds redact() exactly as context/resolve.ts quiet() does: collectSecretValues(env), (context.redact ?? []).map(compileRedactPattern), textKind 'text'.",
+    "layering_enforced_on_real_files": "PASS: layering.test.ts AC22 test walks runtimeSources() and expects offenses toEqual([]).",
+    "ac12_replay_meaningful": "PASS: jev/fake.ts throws FakeRecordingMissingError on an unknown state hash and never returns a default, so the green replays prove the regenerated hashes match the new states.",
+    "tests_run": "14 files / 100 tests passed: decide.text, loop.unit, capability, pipeline, redact-text, layering, loop.finalstate.property, observe.text.integration, dropdown-modal.loop.integration, pipeline.e2e, pipeline.bundle.integration, test-layout, decide.state.property, decide.request.property"
+  },
+  "loop_info": {
+    "recovery_window": 1,
+    "current_cycle": 1,
+    "max_cycles": 2,
+    "cycles_remaining": 2,
+    "strategies": [],
+    "prior_windows": []
+  },
+  "status": "PHASE_PASS_CLEAN"
+}

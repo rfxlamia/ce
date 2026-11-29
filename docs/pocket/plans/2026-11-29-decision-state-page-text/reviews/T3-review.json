@@ -1,0 +1,129 @@
+{
+  "task_id": "T3",
+  "task_name": "Inject secret redaction per run and keep page text inside the loop",
+  "cycle": 2,
+  "timestamp": "2026-11-29T13:00:00Z",
+  "reviewer_mode": "subagent",
+  "reviewer_config": "batch-parallel",
+  "stage_1": {
+    "status": "PASS",
+    "issues": [],
+    "concerns_addressed": [
+      "Important finding from cycle 1 resolved: multi-line `import {\\n  type A,\\n  redact,\\n} from '../context/redact.js'` yields 1 offense; all-type multi-line yields 0. Statement is now accumulated by a from-clause regex instead of line heuristics.",
+      "Real-repo assertion still scans every non-test .ts under runtime/ and passes (layering.test.ts 2/2 re-run at aee85b7).",
+      "No false positives: import type, export type ... from, and commented imports are handled (isTypeOnly and stripComments); default/namespace bindings are now correctly treated as value imports.",
+      "Diff touches only layering.test.ts and a comment in run/redact-text.ts."
+    ]
+  },
+  "stage_2": {
+    "status": "PASS",
+    "strengths": [
+      "Scanner is simpler: three regexes instead of line-state machine",
+      "Default and namespace bindings are no longer mistaken for type-only"
+    ],
+    "issues": [
+      {
+        "severity": "Minor",
+        "description": "Prior Minor (layering scanner misses require()/import x = require): still open, acceptable in an ESM codebase.",
+        "location": "packages/ce/src/runtime/layering.test.ts"
+      },
+      {
+        "severity": "Minor",
+        "description": "Prior Minor (raw RegexCompileError from makeRedactText): resolved by the precondition comment.",
+        "location": "packages/ce/src/run/redact-text.ts:16"
+      },
+      {
+        "severity": "Minor",
+        "description": "Prior Minor (fake pages detect mask script via 'values.some'): still open.",
+        "location": "packages/ce/src/runtime/capability.test.ts:60"
+      },
+      {
+        "severity": "Minor",
+        "description": "Prior Minor (env type narrower on BrowserCapabilityDeps.makeRedactText): still open, compiles.",
+        "location": "packages/ce/src/runtime/capability.ts:178"
+      },
+      {
+        "severity": "Minor",
+        "description": "New fromClause regex requires whitespace before `from`, so `}from '../context/x'` (no space) would not be scanned. Prettier output never produces it.",
+        "location": "packages/ce/src/runtime/layering.test.ts:21"
+      }
+    ],
+    "assessment": "Approved"
+  },
+  "overall": "REVIEW_PASS",
+  "fix_instructions": "",
+  "loop_info": {
+    "recovery_window": 1,
+    "current_cycle": 2,
+    "max_cycles": 2,
+    "cycles_remaining": 0,
+    "strategies": [
+      "Rewrote the layering scanner to accumulate whole import/export-from statements"
+    ],
+    "prior_windows": []
+  },
+  "reviewed_sha": "aee85b7c44b5c0b897cef4dff6b0acf1d07fa941",
+  "history": [
+    {
+      "cycle": 1,
+      "timestamp": "2026-11-29T12:00:00Z",
+      "stage_1": {
+        "status": "PASS",
+        "issues": [],
+        "concerns_addressed": [
+          "Fake page returning [] for the fixture-mask script is legitimate: capture.ts fixtureTextScript contract is string[] of CSS paths; the old fake returned element snapshots, which was never a valid mask result. No production issue hidden.",
+          "makeRedactText mirrors resolve.ts (collectSecretValues, compileRedactPattern over context.redact, textKind 'text'); factory called once per run after config read; redactText passed to buildDecisionRequest; redactObservation sets textBlocks []; AC21 test covers success and LoopStageError.partial; withDefaults exported @internal; pipeline.test.ts existing mocks intact; runtime/ has no value import from context/; evidence/, schemas/, run.json untouched."
+        ]
+      },
+      "stage_2": {
+        "status": "FAIL",
+        "strengths": [
+          "Layering enforced by injection, no runtime->context value import",
+          "Page text is dropped from every published Observation copy including LoopStageError.partial",
+          "Tests are additive and exercise real wiring through withDefaults"
+        ],
+        "issues": [
+          {
+            "severity": "Important",
+            "description": "Layering scanner false negative. isCodeStart treats any continuation line that begins with `type`, `const`, `let`, `var`, `class`, `enum`, `interface` or `function` as the start of new code. A multi-line import such as `import {\\n  type A,\\n  redact,\\n} from '../context/redact.js';` stops accumulating at `  type A,`, never sees `from`, gets specifier undefined, and is skipped. The AC22 guard therefore misses a value import of `redact` whenever a `type X` member precedes it on its own line, which is the common formatting for mixed imports. Add a fixture for this case and fix the chunk terminator (for example, accumulate until the first `from '...'` or a line ending in `;`, or drop isCodeStart for lines inside an open `{`).",
+            "location": "packages/ce/src/runtime/layering.test.ts:44-46"
+          },
+          {
+            "severity": "Minor",
+            "description": "Scanner does not cover `require('../context/..')` or `import x = require(...)`. Low risk in an ESM codebase, but worth a one-line note or an extra regex.",
+            "location": "packages/ce/src/runtime/layering.test.ts:29"
+          },
+          {
+            "severity": "Minor",
+            "description": "Invalid redact pattern: resolve.ts wraps compile failure in StageError('context'); makeRedactText lets RegexCompileError or InlineFlagError escape raw from capability.run(). Unreachable in practice because schema validation and the context stage compile the same patterns first, but a doc comment stating the precondition would prevent drift.",
+            "location": "packages/ce/src/run/redact-text.ts:16"
+          },
+          {
+            "severity": "Minor",
+            "description": "Both fake pages detect the mask script with the substring 'values.some', which couples tests to capture.ts internals. Prefer matching on a stable marker or exporting the script name.",
+            "location": "packages/ce/src/runtime/capability.test.ts:60 and loop.unit.test.ts:88"
+          },
+          {
+            "severity": "Minor",
+            "description": "Type of BrowserCapabilityDeps.makeRedactText takes env as Record<string, string|undefined>, narrower than makeRedactText's NodeJS.ProcessEnv union; compiles today, but keep the two signatures aligned.",
+            "location": "packages/ce/src/runtime/capability.ts:178"
+          }
+        ],
+        "assessment": "Request Changes"
+      },
+      "overall": "REVIEW_FAIL",
+      "fix_instructions": "1. In packages/ce/src/runtime/layering.test.ts fix valueImportsFromContext so a multi-line import whose member line starts with `type`/`const`/etc. is still accumulated to its `from` clause. Add a failing-first fixture assertion: `import {\\n  type A,\\n  redact,\\n} from '../context/redact.js';` must report one offense, and `import {\\n  type A,\\n  type B,\\n} from '../context/types.js';` must report none. 2. Optional Minors: note the precondition in redact-text.ts, align the env type, and decouple the fake-page mask detection.",
+      "reviewed_sha": "c581d0c3b1b8ff0b60ef9efa616a83d97c4fc554",
+      "loop_info": {
+        "recovery_window": 1,
+        "current_cycle": 1,
+        "max_cycles": 2,
+        "cycles_remaining": 1,
+        "strategies": [
+          "round 1: implementer fixes layering scanner multi-line import handling per auditor fix_instructions"
+        ],
+        "prior_windows": []
+      }
+    }
+  ]
+}
