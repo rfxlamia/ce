@@ -98748,7 +98748,7 @@ var OUTCOMES = ["SKIPPED", "EVIDENCED", "UNSUPPORTED", "ERROR"];
 var V0_SUPPORTED_SURFACES = ["browser_ui"];
 
 // packages/ce/src/evidence/schema.ts
-var SCHEMA_VERSION = "2";
+var SCHEMA_VERSION = "3";
 var [SKIPPED_OUTCOME, EVIDENCED_OUTCOME, UNSUPPORTED_OUTCOME, ERROR_OUTCOME] = OUTCOMES;
 var BundleRelativePath = external_exports.string().regex(/^(?!\/)(?!(?:.*\/)?\.\.(?:\/|$))[^\n]+$/);
 var ARTIFACT_KINDS = ["screenshot", "log", "jev-calls"];
@@ -98867,7 +98867,14 @@ var FinalImage = external_exports.strictObject({
     stateReached: unitSignal
   })
 });
-var RuntimeRecord = external_exports.strictObject({ stopReason: StopReasonSchema });
+var SelectedClaimRecord = external_exports.discriminatedUnion("status", [
+  external_exports.strictObject({ status: external_exports.literal("identified"), id: external_exports.string() }),
+  external_exports.strictObject({ status: external_exports.literal("not_identified") })
+]);
+var RuntimeRecord = external_exports.strictObject({
+  stopReason: StopReasonSchema,
+  selectedClaim: SelectedClaimRecord
+});
 var ContextRecord = external_exports.strictObject({
   change: external_exports.strictObject({
     title: external_exports.string().optional(),
@@ -99131,7 +99138,8 @@ var SECTION_CSS = [
   // claims
   ".claim{border-bottom:1px solid var(--border);padding:.75rem 0}",
   ".claim-text{margin:.1rem 0 .4rem;max-width:75ch}",
-  ".claim-declared,.no-claim,.context-reduction,.context-null{margin:.4rem 0}",
+  ".claim-declared,.claim-selected,.no-claim,.context-reduction,.context-null{margin:.4rem 0}",
+  ".claim-selected{font-weight:600}",
   ".candidates{margin:.6rem 0}",
   ".candidates .claim:last-child{border-bottom:0}",
   // bars

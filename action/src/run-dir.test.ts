@@ -9,7 +9,7 @@ import {
   readRunRecord,
   resolveEffectiveOutputDir,
 } from './run-dir.js';
-import { skippedRunRecordArb } from '../../packages/ce/src/evidence/arbitraries.js';
+import { evidencedRunRecordArb, skippedRunRecordArb } from '../../packages/ce/src/evidence/arbitraries.js';
 
 let root: string;
 
@@ -113,5 +113,17 @@ describe('readRunRecord', () => {
     writeFileSync(join(root, 'run.json'), '{not json');
     expect(await readRunRecord(root)).toBeUndefined();
     expect(await readRunRecord(join(root, 'absent'))).toBeUndefined();
+  });
+
+  it('returns undefined for a version 2 run.json and does not throw', async () => {
+    const sampled = fc.sample(evidencedRunRecordArb, { numRuns: 1, seed: 4 })[0]!;
+    const v2 = JSON.parse(JSON.stringify(sampled)) as {
+      schemaVersion: string;
+      runtime: { stopReason: string } | null;
+    };
+    v2.schemaVersion = '2';
+    if (v2.runtime) v2.runtime = { stopReason: v2.runtime.stopReason };
+    writeFileSync(join(root, 'run.json'), JSON.stringify(v2));
+    await expect(readRunRecord(root)).resolves.toBeUndefined();
   });
 });

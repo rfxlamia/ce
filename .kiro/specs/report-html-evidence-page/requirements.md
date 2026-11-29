@@ -90,7 +90,7 @@ The mockup `.kiro/specs/report-html-evidence-page/mockup/report.sample.html` is 
 - **Outcome_Tone**: The one hue assigned to an Outcome. The four Outcomes have four distinct Outcome_Tones.
 - **Outcome_Icon**: The drawn inline SVG shown next to the Outcome word in the Banner.
 - **Lead_Facts**: The Change title and the Subject URL in the Banner.
-- **Meta_Row**: The Banner row of secondary facts: final state, stop reason, start time, duration and CE version.
+- **Meta_Row**: The Banner row of secondary facts: final state, stop reason, selected claim, start time, duration and CE version.
 - **Type_Scale**: The font sizes of the Report_File for the body text and for heading levels 1 to 3, defined as CSS custom properties or declared sizes that a test can read.
 - **Fake_Gateway**: The `FakeJevGateway` of `jev/fake.ts` (with `GatewayTestSupport`), which replays recorded answers and needs no API key.
 
@@ -145,6 +145,7 @@ The mockup `.kiro/specs/report-html-evidence-page/mockup/report.sample.html` is 
 16. THE Contrast_Ratio requirements of Requirement 10 criterion 3 SHALL apply to every text and non-text color pair of the tinted Banner, measured against the tinted Banner background (the tint composed over the page background) and not against the page background. FOR ALL four Outcome_Tones, the Outcome word, the Outcome_Icon and the Banner border SHALL have a Contrast_Ratio of at least 3:1, and the explanation, the reason, the Lead_Facts and the Meta_Row text SHALL have a Contrast_Ratio of at least 4.5:1.
 17. THE Banner SHALL use no one-sided border, side stripe or bar as an accent (decision D8).
 18. THE Banner SHALL show the Lead_Facts as a labelled list (term and value) and the Meta_Row as a labelled list, using description-list semantics, so that each value has a visible label. THE Lead_Facts and Meta_Row values SHALL wrap long values (for example a long URL) inside the card without horizontal overflow.
+19. WHEN `runtime` is present, THE Banner SHALL show a Meta_Row fact labelled "Selected claim". WHEN `runtime.selectedClaim.status` is `identified`, THE fact SHALL show that Claim id. WHEN `runtime.selectedClaim.status` is `not_identified`, THE fact SHALL show the text "none identified (loop used the Change text)".
 
 ### Requirement 4: Claims with provenance chips
 
@@ -160,6 +161,7 @@ The mockup `.kiro/specs/report-html-evidence-page/mockup/report.sample.html` is 
 6. THE Claim_Section SHALL list the changed files of `context.change.files` with path and status, and SHALL list the `context.checks` with name and status, so that the reader sees which existing Checks were considered. THE Claim_Section SHALL NOT show patch text or commit messages, which the Run_Record does not contain.
 7. WHERE `context.truncated` or `context.redactions` is not empty, THE Claim_Section SHALL state how many files were truncated, dropped or redacted, so that the reader knows the classifier saw reduced input.
 8. WHEN `context` is `null`, THE Claim_Section SHALL state that the context stage did not complete.
+9. WHEN `runtime.selectedClaim.status` is `identified` and `assessment.claimStatus` is not `not_identified`, THE Claim_Section SHALL mark the Claim card whose id equals `runtime.selectedClaim.id` with the attribute `data-selected="true"` and the visible label "Claim the loop worked on", and SHALL mark no other card. WHEN no Claim id matches, THE Claim_Section SHALL mark no card. WHEN `assessment.claimStatus` is `not_identified`, THE Claim_Section SHALL keep the "No claim identified" branch of criterion 4 and SHALL mark no card.
 
 ### Requirement 5: Assessment with probability bars and the question asked
 

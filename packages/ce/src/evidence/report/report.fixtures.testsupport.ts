@@ -83,7 +83,7 @@ function assessment(
 }
 
 const common = {
-  schemaVersion: '2' as const,
+  schemaVersion: '3' as const,
   ceVersion: '0.1.1',
   jevModels: ['typesafe/jev-1.14-2026-01-01'],
   config: ConfigDefaults,
@@ -146,7 +146,7 @@ function evidenced(): Variant<typeof EVIDENCED_O> {
       box: { x: 0.2, y: 0.3, width: 0.6, height: 0.4 },
       signals: { stateReachedDom: 0.84, stateReached: 0.9 },
     },
-    runtime: { stopReason: 'done' },
+    runtime: { stopReason: 'done', selectedClaim: { status: 'identified', id: 'c1' } },
     finalState: 'reached',
     error: null,
     artifacts: [

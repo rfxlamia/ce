@@ -7,7 +7,7 @@ import { OUTCOMES, type ResolveReason } from '../outcome/types.js';
 import type { Stage } from '../errors.js';
 import type { StopReason } from './trace.js';
 
-export const SCHEMA_VERSION = '2' as const;
+export const SCHEMA_VERSION = '3' as const;
 
 // The discriminator values come from OUTCOMES (the only literal declaration).
 const [SKIPPED_OUTCOME, EVIDENCED_OUTCOME, UNSUPPORTED_OUTCOME, ERROR_OUTCOME] = OUTCOMES;
@@ -154,7 +154,16 @@ export const FinalImage = z.strictObject({
   }),
 });
 
-export const RuntimeRecord = z.strictObject({ stopReason: StopReasonSchema });
+/** The Claim the loop worked on. Text stays in `claims[]`, or is the Change text when none was identified. */
+export const SelectedClaimRecord = z.discriminatedUnion('status', [
+  z.strictObject({ status: z.literal('identified'), id: z.string() }),
+  z.strictObject({ status: z.literal('not_identified') }),
+]);
+
+export const RuntimeRecord = z.strictObject({
+  stopReason: StopReasonSchema,
+  selectedClaim: SelectedClaimRecord,
+});
 
 /** ChangeContext minus patch text and commit messages (commits become a count). */
 export const ContextRecord = z.strictObject({
@@ -223,7 +232,7 @@ export const ContextRecord = z.strictObject({
   redactions: z.array(z.strictObject({ file: z.string(), count: z.number().int().nonnegative() })),
 });
 
-/** Failing field paths only, never values (Requirement 2.19). */
+/** Failing field paths only, never values (Requirement 2.20). */
 export const ErrorField = z.strictObject({
   stage: StageSchema,
   reason: ResolveReasonSchema,

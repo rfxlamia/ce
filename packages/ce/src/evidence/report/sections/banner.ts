@@ -83,6 +83,12 @@ function nonEmpty(text: string | null | undefined): text is string {
   return typeof text === 'string' && text.trim() !== '';
 }
 
+/** Id when a Claim was chosen; otherwise the loop used the Change text. */
+function selectedClaimText(runtime: NonNullable<RunRecord['runtime']>): string {
+  const selected = runtime.selectedClaim;
+  return selected.status === 'identified' ? selected.id : 'none identified (loop used the Change text)';
+}
+
 export function renderBanner(record: RunRecord): string {
   const title = record.context?.change.title;
   const lead: Fact[] = [
@@ -106,6 +112,8 @@ export function renderBanner(record: RunRecord): string {
       lead.push({ label: 'Failing fields', html: `<ul class="fields">${items}</ul>` });
     }
   }
+
+  if (record.runtime) meta.push(fact('Selected claim', selectedClaimText(record.runtime)));
 
   meta.push(
     fact('Started', formatStarted(record.timings.startedAt)),

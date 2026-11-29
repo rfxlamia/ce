@@ -38,7 +38,8 @@ nav a:hover{background:var(--surface-2)}
 .tag-signal{display:inline-block;font-size:.72rem;font-weight:500;text-transform:uppercase;letter-spacing:.07em;color:var(--bar);border:1px solid var(--bar);border-radius:4px;padding:0 .35rem;margin-left:.4rem;white-space:nowrap}
 .claim{border-bottom:1px solid var(--border);padding:.75rem 0}
 .claim-text{margin:.1rem 0 .4rem;max-width:75ch}
-.claim-declared,.no-claim,.context-reduction,.context-null{margin:.4rem 0}
+.claim-declared,.claim-selected,.no-claim,.context-reduction,.context-null{margin:.4rem 0}
+.claim-selected{font-weight:600}
 .candidates{margin:.6rem 0}
 .candidates .claim:last-child{border-bottom:0}
 .bar{display:grid;grid-template-columns:minmax(8rem,16rem) 1fr 3.2rem;gap:.6rem;align-items:center;margin:.2rem 0}
@@ -128,7 +129,7 @@ button{background:var(--surface-2);color:var(--text);border:1px solid var(--bord
 </section>
 <section id="logs" aria-labelledby="h-logs"><h2 id="h-logs">Logs</h2><p class="no-events">No runtime events</p><p class="stop-reason">The runtime did not start, so there is no stop reason.</p><ul class="log-artifacts"><li><a href="jev-calls.jsonl" class="mono">jev-calls.jsonl</a> <span class="artifact-note">per-call Jev log with state hashes, no state text</span></li></ul><p class="muted jev-calls-note">jev-calls.jsonl holds the per-call Jev log with state hashes and no state text.</p><p class="stage-durations muted">Stage durations: config 4 ms · context 38 ms · assessment 612 ms · runtime 30.1 s.</p><div class="jev-models"><p class="muted">Jev models returned:</p><ul><li class="mono">typesafe/jev-1.14-2026-01-01</li></ul></div><p class="jev-config muted">Effective Jev provider: <span class="mono">openrouter</span>. Model alias: <span class="mono">typesafe/jev-1.14</span>.</p></section>
 <section id="raw" aria-labelledby="h-raw"><h2 id="h-raw">Raw run.json</h2><details><summary>Show the full record (<a href="run.json">run.json</a>)</summary><button type="button" id="copy" data-copy-target="rawjson">Copy JSON</button><pre id="rawjson">{
-  &quot;schemaVersion&quot;: &quot;2&quot;,
+  &quot;schemaVersion&quot;: &quot;3&quot;,
   &quot;ceVersion&quot;: &quot;0.1.1&quot;,
   &quot;jevModels&quot;: [
     &quot;typesafe/jev-1.14-2026-01-01&quot;

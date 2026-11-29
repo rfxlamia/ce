@@ -160,7 +160,8 @@ Today a run leaves only `jev-calls.jsonl`, `target.log` and screenshots in its r
 
 17. THE Run_Record SHALL describe the context in `context` with these members and no others: `change` (title, description, base, head, `files` as path, oldPath, status and provenance per file, the number of commits, the Change-level claims with provenance, and the Change provenance list), `candidates` (id, text and provenance), `checks` (name, status, covers and provenance), `providers` (name, status and reason), `truncated` (file and reason) and `redactions` (file and count). THE Run_Record SHALL NOT contain `patch` text of a changed file, a commit message, or file contents.
 18. WHEN the Runtime_Trace is present, THE Run_Record SHALL set `runtime.stopReason` to the Stop_Reason of the trace, so that a `not_reached` result is explainable.
-19. THE Run_Record SHALL set `error.fields` to the list of failing field paths WHEN the Failed_Stage is `evidence` because of a Validation_Failure, and to `[]` in every other case. THE Run_Record SHALL NOT put a field value into `error.fields`.
+19. WHEN the Runtime_Trace is present, THE Run_Record SHALL set `runtime.selectedClaim` to the Selected_Claim of that run: `{ status: "identified", id }` holding only the id of the identified Claim, or `{ status: "not_identified" }` when no Claim was identified. THE Run_Record SHALL NOT copy Claim text into `runtime.selectedClaim`.
+20. THE Run_Record SHALL set `error.fields` to the list of failing field paths WHEN the Failed_Stage is `evidence` because of a Validation_Failure, and to `[]` in every other case. THE Run_Record SHALL NOT put a field value into `error.fields`.
 
 ### Requirement 3: Run_Schema and Run_Schema_File
 
@@ -179,7 +180,7 @@ Today a run leaves only `jev-calls.jsonl`, `target.log` and screenshots in its r
 9. THE Run_Schema SHALL define the `outcome` field as exactly the four values `SKIPPED`, `EVIDENCED`, `UNSUPPORTED` and `ERROR`, taken from `OUTCOMES` in `outcome/types.ts`.
 10. THE Run_Schema SHALL be a `z.discriminatedUnion('outcome', ...)` with one strict variant for each of the four Outcomes, and each variant SHALL define every field of the table in Requirement 2 criterion 16 as nullable, non-null or a list exactly as the table states, so that the schema and not only the tests enforce the table (D10). THE `ERROR` variant SHALL allow the nullable cells of the `ERROR` column.
 11. THE Run_Schema SHALL define `error.stage` as one of the five Stage values, and `error.reason` as a `ResolveReason` value.
-12. THE Run_Schema SHALL define `error.fields` as a list of strings, and `runtime.stopReason` as one of the six values of F16.
+12. THE Run_Schema SHALL define `error.fields` as a list of strings, `runtime.stopReason` as one of the six values of F16, and `runtime.selectedClaim` as `{ status: "identified", id }` or `{ status: "not_identified" }`.
 13. THE generator of the Run_Schema_File SHALL render the discriminated union with the zod JSON Schema generator that `config/json-schema.ts` uses (F17), and a test SHALL check that `ajv` rejects a Run_Record whose `outcome` and presence cells do not match one variant.
 
 ### Requirement 4: Validation on write

@@ -236,8 +236,14 @@ const finalImage = fc.record({
   }),
 });
 
+const selectedClaim = fc.oneof(
+  fc.record({ status: fc.constant('identified' as const), id: text }),
+  fc.record({ status: fc.constant('not_identified' as const) }),
+);
+
 const runtime = fc.record({
   stopReason: fc.constantFrom('done', 'reached', 'give_up', 'max-steps', 'time-budget', 'aborted'),
+  selectedClaim,
 });
 
 const reason = fc.constantFrom(
@@ -251,7 +257,7 @@ const reason = fc.constantFrom(
 );
 
 const head = {
-  schemaVersion: fc.constant('2' as const),
+  schemaVersion: fc.constant('3' as const),
   ceVersion: text,
   jevModels: fc.array(text, { maxLength: 3 }),
   outcomeReason: reason,

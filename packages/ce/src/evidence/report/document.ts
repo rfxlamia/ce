@@ -108,7 +108,8 @@ const SECTION_CSS = [
   // claims
   '.claim{border-bottom:1px solid var(--border);padding:.75rem 0}',
   '.claim-text{margin:.1rem 0 .4rem;max-width:75ch}',
-  '.claim-declared,.no-claim,.context-reduction,.context-null{margin:.4rem 0}',
+  '.claim-declared,.claim-selected,.no-claim,.context-reduction,.context-null{margin:.4rem 0}',
+  '.claim-selected{font-weight:600}',
   '.candidates{margin:.6rem 0}',
   '.candidates .claim:last-child{border-bottom:0}',
   // bars

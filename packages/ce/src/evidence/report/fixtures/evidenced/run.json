@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "2",
+  "schemaVersion": "3",
   "ceVersion": "0.1.1",
   "jevModels": [
     "typesafe/jev-1.14-2026-01-01"
@@ -243,7 +243,11 @@
     }
   },
   "runtime": {
-    "stopReason": "done"
+    "stopReason": "done",
+    "selectedClaim": {
+      "status": "identified",
+      "id": "c1"
+    }
   },
   "finalState": "reached",
   "error": null,

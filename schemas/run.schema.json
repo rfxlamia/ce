@@ -6,7 +6,7 @@
       "properties": {
         "schemaVersion": {
           "type": "string",
-          "const": "2"
+          "const": "3"
         },
         "ceVersion": {
           "type": "string"
@@ -1067,7 +1067,7 @@
       "properties": {
         "schemaVersion": {
           "type": "string",
-          "const": "2"
+          "const": "3"
         },
         "ceVersion": {
           "type": "string"
@@ -2109,10 +2109,45 @@
                     "time-budget",
                     "aborted"
                   ]
+                },
+                "selectedClaim": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "type": "string",
+                          "const": "identified"
+                        },
+                        "id": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "status",
+                        "id"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "type": "string",
+                          "const": "not_identified"
+                        }
+                      },
+                      "required": [
+                        "status"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
                 }
               },
               "required": [
-                "stopReason"
+                "stopReason",
+                "selectedClaim"
               ],
               "additionalProperties": false
             },
@@ -2260,7 +2295,7 @@
       "properties": {
         "schemaVersion": {
           "type": "string",
-          "const": "2"
+          "const": "3"
         },
         "ceVersion": {
           "type": "string"
@@ -3321,7 +3356,7 @@
       "properties": {
         "schemaVersion": {
           "type": "string",
-          "const": "2"
+          "const": "3"
         },
         "ceVersion": {
           "type": "string"
@@ -4386,10 +4421,45 @@
                     "time-budget",
                     "aborted"
                   ]
+                },
+                "selectedClaim": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "type": "string",
+                          "const": "identified"
+                        },
+                        "id": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "status",
+                        "id"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "type": "string",
+                          "const": "not_identified"
+                        }
+                      },
+                      "required": [
+                        "status"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
                 }
               },
               "required": [
-                "stopReason"
+                "stopReason",
+                "selectedClaim"
               ],
               "additionalProperties": false
             },

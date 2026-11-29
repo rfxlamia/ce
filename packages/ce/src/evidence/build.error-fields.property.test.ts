@@ -1,5 +1,5 @@
 // Feature: evidence-bundle, Property 18: error.fields is non-empty only for an evidence-stage validation failure
-// **Validates: Requirements 2.19, 5.5**
+// **Validates: Requirements 2.20, 5.5**
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import type { Resolution } from '../outcome/types.js';
