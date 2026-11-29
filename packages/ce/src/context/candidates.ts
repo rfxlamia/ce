@@ -162,6 +162,52 @@ function isDirective(content: string): boolean {
   return DIRECTIVES.some((d) => content.includes(d)) || LICENSE.test(content);
 }
 
+/**
+ * Directory segments whose comments are not Claim candidates.
+ * Exact and case-sensitive. Built in; not configurable in ce.yml.
+ * Issue #54, ADR 0001 (`docs/decisions/0001-comment-candidate-filters.md`).
+ */
+const SKIPPED_COMMENT_DIRS = new Set([
+  'test',
+  'tests',
+  '__tests__',
+  '__mocks__',
+  '__snapshots__',
+  'fixtures',
+  '__fixtures__',
+  'dist',
+  'e2e',
+]);
+
+/**
+ * Basename substrings that mark a test, fixture or arbitrary module.
+ * Issue #54, ADR 0001 (`docs/decisions/0001-comment-candidate-filters.md`).
+ */
+const SKIPPED_BASENAME_MARKERS = ['.test.', '.spec.', '.testsupport.', '.testing.', '.arbitraries.'];
+
+/**
+ * True when comment lines at `path` are not Claim candidates.
+ * Directory segments are every `/`-separated segment except the last, so a
+ * file named `test` or `dist.ts` is not skipped.
+ * Issue #54, ADR 0001 (`docs/decisions/0001-comment-candidate-filters.md`).
+ */
+function isSkippedCommentPath(path: string): boolean {
+  const segments = path.split('/');
+  const base = segments[segments.length - 1] ?? '';
+  const dirs = segments.slice(0, -1);
+  return dirs.some((d) => SKIPPED_COMMENT_DIRS.has(d)) || SKIPPED_BASENAME_MARKERS.some((m) => base.includes(m));
+}
+
+/**
+ * True when trimmed, marker-stripped comment content is one whole sentence.
+ * It must not start with a lowercase letter, and it must end in terminal
+ * punctuation, optionally followed by a closing quote or bracket.
+ * Issue #54, ADR 0001. Keeps Decision D14: one comment line stays one candidate.
+ */
+function isWholeSentence(content: string): boolean {
+  return !/^\p{Ll}/u.test(content) && /[.!?。！？]["'”’)\]」』»]*$/u.test(content);
+}
+
 /** Content between the last stripped opener and a closer; trimmed exact slice. */
 function between(line: string, from: number, to: number): string {
   return trimmedSlice(line, from, to);
@@ -355,8 +401,12 @@ export function extractCandidates(context: BudgetedChangeContext): ExtractResult
     for (const text of splitProse(commit.message)) raw.push({ text, provenance: commit.provenance });
   }
   for (const file of change.files) {
+    // Issue #54, ADR 0001: test, fixture and build-output paths contribute no comment candidates.
+    if (isSkippedCommentPath(file.path)) continue;
     for (const { content, line } of commentLines(file)) {
       if (!content || isDirective(content)) continue;
+      // Issue #54, ADR 0001: a fragment is not a candidate. D14 still holds for the lines that remain.
+      if (!isWholeSentence(content)) continue;
       raw.push({
         text: content,
         provenance: { ...file.provenance, location: `${file.path}:${line}` },

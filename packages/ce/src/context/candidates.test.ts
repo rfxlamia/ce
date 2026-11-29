@@ -77,21 +77,21 @@ describe('extractCandidates', () => {
       'const x = 1;',
       '// First. Second.',
       '/**',
-      ' * - not a list item',
+      ' * - Not a list item.',
       ' */',
       'let y; /* inline */',
     ]);
     const r = extractCandidates(ctx({ files: [f] }));
     expect(r.candidates.map((c) => [c.text, c.provenance.location])).toEqual([
       ['First. Second.', 'src/a.ts:2'],
-      ['- not a list item', 'src/a.ts:4'],
+      ['- Not a list item.', 'src/a.ts:4'],
     ]);
   });
 
   it('handles python hash comments and closed docstrings only', () => {
-    const f = file('m.py', ['"""', 'Doc line.', '"""', 'x = 1', '# note here', '"""never closed', 'tail']);
+    const f = file('m.py', ['"""', 'Doc line.', '"""', 'x = 1', '# Note here.', '"""never closed', 'tail']);
     const texts = extractCandidates(ctx({ files: [f] })).candidates.map((c) => c.text);
-    expect(texts).toEqual(['Doc line.', 'note here']);
+    expect(texts).toEqual(['Doc line.', 'Note here.']);
   });
 
   it('filters directive comments, shebang and license lines', () => {
@@ -102,17 +102,82 @@ describe('extractCandidates', () => {
       '# @ts-expect-error',
       '# @ts-ignore',
       '# Copyright 2025 Example',
-      '# real comment',
+      '# Real comment.',
     ]);
     const r = extractCandidates(ctx({ files: [f] }));
-    expect(r.candidates.map((c) => [c.text, c.provenance.location])).toEqual([['real comment', 'a.sh:7']]);
+    expect(r.candidates.map((c) => [c.text, c.provenance.location])).toEqual([['Real comment.', 'a.sh:7']]);
   });
 
   it('caps at 50 after dedup with a truncation record', () => {
-    const lines = Array.from({ length: 60 }, (_, i) => `// c${i % 55}`);
+    const lines = Array.from({ length: 60 }, (_, i) => `// Sentence number ${i % 55}.`);
     const r = extractCandidates(ctx({ files: [file('a.js', lines)] }));
     expect(r.candidates).toHaveLength(50);
     expect(r.candidates[49]!.id).toBe('c50');
+    expect(r.truncated).toEqual({ file: '<candidates>', reason: 'candidate-cap' });
+  });
+
+  // Issue #54: test, fixture and build-output comments are not candidates.
+  // A file named exactly `test` is represented as `test.ts`: the basename is
+  // the file, not a `test` directory, and it does not contain `.test.`.
+  it('skips comments on test, fixture and build-output paths only', () => {
+    const sentence = '// A whole sentence stays.';
+    const skipped = [
+      'apps/site/tests/a.test.tsx',
+      'src/__tests__/x.ts',
+      'src/foo.spec.ts',
+      'action/dist/index.js',
+      'packages/x/fixtures/y.ts',
+      'src/e2e/z.ts',
+      'src/a.testsupport.ts',
+      'src/test/a.ts',
+      'src/__mocks__/x.ts',
+      'src/__snapshots__/x.ts',
+      'packages/x/__fixtures__/y.ts',
+      'src/a.testing.ts',
+      'src/b.arbitraries.ts',
+    ];
+    for (const path of skipped) {
+      expect(extractCandidates(ctx({ files: [file(path, [sentence])] })).candidates, path).toEqual([]);
+    }
+    const kept = ['src/tester.ts', 'src/testing/util.ts', 'test.ts', 'src/dist.ts'];
+    for (const path of kept) {
+      const r = extractCandidates(ctx({ files: [file(path, [sentence])] }));
+      expect(r.candidates.map((c) => c.text), path).toEqual(['A whole sentence stays.']);
+      expect(r.candidates[0]!.provenance.location, path).toBe(`${path}:1`);
+    }
+  });
+
+  it('drops comment fragments and keeps whole-sentence lines', () => {
+    const ordinary = file('src/a.ts', [
+      '// into a click on a focused button; happy-dom does not, so the test dispatches the key',
+      '// A closed dialog is not exposed in the accessibility tree, and the name of a hidden',
+      '// Ordinary neighbor.',
+      '/*',
+      ' * Retries on failure.',
+      ' */',
+    ]);
+    const timer = file('apps/site/tests/x.test.tsx', [
+      '// A timer left over from an earlier attempt must not clear it early.',
+    ]);
+    const r = extractCandidates(ctx({ files: [ordinary, timer] }));
+    expect(r.candidates.map((c) => [c.text, c.provenance.location])).toEqual([
+      ['Ordinary neighbor.', 'src/a.ts:3'],
+      ['Retries on failure.', 'src/a.ts:5'],
+    ]);
+  });
+
+  it('keeps the title and description when comment lines fill the cap', () => {
+    const lines = Array.from({ length: 60 }, (_, i) => `// Sentence number ${i}.`);
+    const r = extractCandidates(
+      ctx({
+        title: 'Title sentence.',
+        description: 'Description sentence.',
+        files: [file('src/a.ts', lines)],
+      }),
+    );
+    expect(r.candidates[0]).toMatchObject({ id: 'c1', text: 'Title sentence.' });
+    expect(r.candidates[1]).toMatchObject({ id: 'c2', text: 'Description sentence.' });
+    expect(r.candidates).toHaveLength(50);
     expect(r.truncated).toEqual({ file: '<candidates>', reason: 'candidate-cap' });
   });
 
