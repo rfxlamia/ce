@@ -32,7 +32,7 @@ describe('Property 9: State text is a deterministic, origin-free round trip', ()
   it('buildStateText is byte-identical for identical input and keeps the fixed history format', () => {
     fc.assert(
       fc.property(text, pathArb, text, historyArb, (claim, path, title, history) => {
-        const input = { claim, path, title, history };
+        const input = { claim, path, title, text: [] as const, history };
         const first = buildStateText(input);
         const second = buildStateText({ ...input, history: history.map((entry) => ({ ...entry })) });
         expect(second).toBe(first);

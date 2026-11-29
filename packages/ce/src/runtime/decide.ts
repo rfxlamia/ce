@@ -230,9 +230,14 @@ export function buildStateText(input: {
   claim: string;
   path: string;
   title: string;
+  text: readonly string[];
   history: readonly StepHistoryEntry[];
 }): string {
-  const lines = [`claim: ${input.claim}`, `page: ${input.path}`, `title: ${input.title}`, 'history:'];
+  const lines = [`claim: ${input.claim}`, `page: ${input.path}`, `title: ${input.title}`, 'text:'];
+  for (const block of input.text) {
+    lines.push(`- "${block}"`);
+  }
+  lines.push('history:');
   for (const entry of input.history) {
     lines.push(`step ${entry.step}: ${entry.kind} ${entry.description} -> ${entry.result}`);
   }
@@ -257,6 +262,7 @@ export function buildDecisionRequest(input: {
     claim: redact(input.claim.replace(/[\s\p{Cc}]+/gu, ' ').trim()),
     path: redact(toRelativePath(input.observation.url)),
     title: redact(input.observation.title),
+    text: [],
     history: input.history.map((entry) => ({ ...entry, description: redact(entry.description) })),
   });
   return {
