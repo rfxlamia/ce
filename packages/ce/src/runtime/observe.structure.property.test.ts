@@ -77,6 +77,7 @@ describe('observe() structure and stability', () => {
         expect(typeof obs.url).toBe('string');
         expect(typeof obs.title).toBe('string');
         expect(obs.domDigest.length).toBeGreaterThan(0);
+        expect(obs.textBlocks).toEqual([]);
         expect(Array.isArray(obs.navigation)).toBe(true);
         obs.elements.forEach((el, i) => {
           const snap = snapshots[i]!;
