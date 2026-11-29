@@ -42,7 +42,8 @@ function trimmedSlice(text: string, start: number, end: number): string {
 // ---------------------------------------------------------------------------
 
 const LIST_MARKER = /^(\s*)(?:[-*+]|\d+\.)\s+/;
-const HEADING = /^#{1,6}(?:\s|$)/;
+/** An ATX heading; group 1 holds the hashes, so its length is the level. */
+const HEADING = /^(#{1,6})(?:\s|$)/;
 /**
  * A Claims section heading: level 1-4, text exactly `Claim` or `Claims`
  * (optional colon, optional trailing hashes). See docs/decisions/0002-declared-claims-section.md.
@@ -66,8 +67,11 @@ function splitSentences(text: string, start: number, end: number, out: string[])
   if (rest) out.push(rest);
 }
 
-function splitProseTagged(text: string): { text: string; declared: boolean }[] {
-  const out: { text: string; declared: boolean }[] = [];
+/** One prose piece, and whether it lies inside a Claims section. */
+type ProsePiece = { text: string; declared: boolean };
+
+function splitProseTagged(text: string): ProsePiece[] {
+  const out: ProsePiece[] = [];
   let segStart = -1;
   let segEnd = -1;
   let fence: string | null = null;
@@ -124,11 +128,12 @@ function splitProseTagged(text: string): { text: string; declared: boolean }[] {
       skipping = false;
       continue;
     }
-    if (HEADING.test(trimmed) || trimmed.startsWith('|')) {
+    const heading = HEADING.exec(trimmed);
+    if (heading || trimmed.startsWith('|')) {
       flush();
       skipping = false;
-      if (HEADING.test(trimmed)) {
-        const level = /^(#{1,6})(?:\s|$)/.exec(trimmed)![1].length;
+      if (heading) {
+        const level = heading[1]!.length;
         if (claimsLevel !== null && level <= claimsLevel) claimsLevel = null;
         if (claimsLevel === null && level <= 4 && CLAIMS_HEADING.test(trimmed)) claimsLevel = level;
       }
@@ -413,7 +418,7 @@ export function extractCandidates(context: BudgetedChangeContext): ExtractResult
   // Declared section items are emitted before the title. The rest of the
   // description stays where the description has always been, after the title.
   let descProv: Provenance | undefined;
-  let tagged: { text: string; declared: boolean }[] = [];
+  let tagged: ProsePiece[] = [];
   if (change.description) {
     descProv = fieldProvenance(context, 'description');
     tagged = splitProseTagged(change.description);

@@ -27359,7 +27359,7 @@ function trimmedSlice(text, start, end) {
   return text.slice(s, e);
 }
 var LIST_MARKER = /^(\s*)(?:[-*+]|\d+\.)\s+/;
-var HEADING = /^#{1,6}(?:\s|$)/;
+var HEADING = /^(#{1,6})(?:\s|$)/;
 var CLAIMS_HEADING = /^#{1,4}[ \t]+claims?[ \t]*:?(?:[ \t]+#+)?[ \t]*$/i;
 var UNCHECKED_TASK = /^\[ \](?:\s|$)/;
 function splitSentences(text, start, end, out) {
@@ -27428,11 +27428,12 @@ function splitProseTagged(text) {
       skipping = false;
       continue;
     }
-    if (HEADING.test(trimmed) || trimmed.startsWith("|")) {
+    const heading = HEADING.exec(trimmed);
+    if (heading || trimmed.startsWith("|")) {
       flush();
       skipping = false;
-      if (HEADING.test(trimmed)) {
-        const level = /^(#{1,6})(?:\s|$)/.exec(trimmed)[1].length;
+      if (heading) {
+        const level = heading[1].length;
         if (claimsLevel !== null && level <= claimsLevel) claimsLevel = null;
         if (claimsLevel === null && level <= 4 && CLAIMS_HEADING.test(trimmed)) claimsLevel = level;
       }
