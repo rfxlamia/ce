@@ -40532,13 +40532,13 @@ function selectClaim(claims, assessment) {
     return { status: "not_identified", text: subject?.text ?? "" };
   }
   const entryOf = (claim2) => assessment.perClaim.find((p) => p.claimId === claim2.id);
-  const observable = (claim2) => entryOf(claim2)?.runtimeObservable ?? 0;
+  const selectionScore = (claim2) => (claim2.probability ?? 1) * (entryOf(claim2)?.runtimeObservable ?? 0);
   const browser = claims.filter((c) => entryOf(c)?.surface === "browser_ui");
   const needed = browser.filter((c) => entryOf(c)?.needed === true);
   const pool = needed.length > 0 ? needed : browser.length > 0 ? browser : claims;
   let best = pool[0];
   for (const claim2 of pool) {
-    if (observable(claim2) > observable(best)) best = claim2;
+    if (selectionScore(claim2) > selectionScore(best)) best = claim2;
   }
   return { status: "identified", claim: best, text: best.text };
 }
