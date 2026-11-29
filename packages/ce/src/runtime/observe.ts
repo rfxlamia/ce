@@ -325,10 +325,12 @@ const SNAPSHOT_SCRIPT = String.raw`(() => {
       if (previous === undefined) owners.push(owner);
       parts.set(owner, (previous || '') + (node.nodeValue || ''));
     }
+    const names = new Set();
+    for (const snap of out) if (snap.name) names.add(snap.name);
     const texts = [];
     for (const owner of owners) {
       const text = collapse(parts.get(owner));
-      if (text) texts.push(text);
+      if (text && !names.has(text)) texts.push(text);
     }
     return texts;
   };

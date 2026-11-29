@@ -65,4 +65,22 @@ describe('observe text blocks', () => {
     expect(joined).not.toContain('typed secret');
     expect(joined).not.toContain('Opt one');
   }, 60000);
+
+  it('AC5: blocks equal to actionable names are dropped', async () => {
+    const sentence = 'Read the full quarterly summary before you leave this long block link for the reviewers today. Please keep this sentence';
+    const observation = await observeBody(
+      `<div><button>Menu</button></div><a href="#y" style="display:block">${sentence}</a>`,
+    );
+    expect(sentence).toHaveLength(120);
+    expect(observation.textBlocks ?? []).not.toContain('Menu');
+    expect(observation.textBlocks ?? []).not.toContain(sentence);
+    expect(observation.elements).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ role: 'button', name: 'Menu' }),
+        expect.objectContaining({ role: 'link' }),
+      ]),
+    );
+    const link = observation.elements.find((element) => element.role === 'link');
+    expect(link?.locator).toContain(sentence);
+  }, 60000);
 });
