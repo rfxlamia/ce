@@ -67,3 +67,7 @@ The Kiro spec `ce-context-resolver` is not edited. The code now differs from it,
 - `Refs #N` and `---` never become candidates, unless they are declared (`--claim` or a Claims-section item).
 - An unchanged context comment line between two added lines is not joined (documented loss).
 - `Closes #12, closes #13.` and full issue URLs may still become candidates (documented misses).
+- Lines joined across a removed (`-`) line: the new-file line numbers are consecutive, so they join.
+- Inside comment text, a period followed by a lowercase word does not end a sentence, so `Uses e.g. a cache.` stays whole. Prose (title, description, commits) keeps the old split rule.
+- `isCommentCandidate` reads the location shape `path:N` or `path:N-M` on `git` provenance. Real commit and file provenance never have that shape. A hand-built `git` provenance like `commit:3` would be labeled weak.
+- The report CSS margin rule gains `.claim-weak`, so the committed report fixtures were regenerated. Their claim markup did not change.

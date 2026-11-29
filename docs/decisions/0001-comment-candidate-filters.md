@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Accepted. Partially superseded by [0007](0007-comment-join-and-weak-label.md): comment lines are now joined, and the sentence filter runs per joined sentence.
 
 ## Context
 
