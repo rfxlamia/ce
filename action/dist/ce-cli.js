@@ -38520,6 +38520,99 @@ var SNAPSHOT_SCRIPT = String.raw`(() => {
     return parts.join(' > ');
   };
   const count = (selector) => { try { return doc.querySelectorAll(selector).length; } catch (e) { return 0; } };
+  const MAX_TEXT_NODES = 2000;
+  const displayCache = new Map();
+  const visibleCache = new Map();
+  const ariaHiddenCache = new Map();
+  const skipCache = new Map();
+  const SKIP_TAGS = new Set(['input', 'textarea', 'select', 'option', 'script', 'style', 'noscript', 'template']);
+  const displayOf = (el) => {
+    let display = displayCache.get(el);
+    if (display === undefined) {
+      display = getComputedStyle(el).display;
+      displayCache.set(el, display);
+    }
+    return display;
+  };
+  const visibleOf = (el) => {
+    let visible = visibleCache.get(el);
+    if (visible === undefined) {
+      visible = isVisible(el);
+      visibleCache.set(el, visible);
+    }
+    return visible;
+  };
+  const inAriaHidden = (el) => {
+    if (!el) return false;
+    const cached = ariaHiddenCache.get(el);
+    if (cached !== undefined) return cached;
+    const chain = [];
+    let hidden = false;
+    for (let node = el; node; node = node.parentElement) {
+      const known = ariaHiddenCache.get(node);
+      if (known !== undefined) { hidden = known; break; }
+      chain.push(node);
+      if (node.getAttribute('aria-hidden') === 'true') { hidden = true; break; }
+    }
+    for (const node of chain) ariaHiddenCache.set(node, hidden);
+    return hidden;
+  };
+  const inSkipped = (el) => {
+    if (!el) return false;
+    const cached = skipCache.get(el);
+    if (cached !== undefined) return cached;
+    const chain = [];
+    let skipped = false;
+    for (let node = el; node; node = node.parentElement) {
+      const known = skipCache.get(node);
+      if (known !== undefined) { skipped = known; break; }
+      chain.push(node);
+      if (SKIP_TAGS.has(node.tagName.toLowerCase())) { skipped = true; break; }
+    }
+    for (const node of chain) skipCache.set(node, skipped);
+    return skipped;
+  };
+  const ownerOf = (el) => {
+    while (el && el !== doc.documentElement) {
+      const display = displayOf(el);
+      if (display !== 'inline' && display !== 'contents') return el;
+      el = el.parentElement;
+    }
+    return null;
+  };
+  const collectTexts = () => {
+    const body = doc.body;
+    if (!body) return [];
+    const walker = doc.createTreeWalker(body, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+    const owners = [];
+    const parts = new Map();
+    const append = (el, chunk) => {
+      if (!el || inAriaHidden(el) || inSkipped(el)) return;
+      const owner = ownerOf(el);
+      if (!owner || !visibleOf(owner)) return;
+      const previous = parts.get(owner);
+      if (previous === undefined) owners.push(owner);
+      parts.set(owner, (previous || '') + chunk);
+    };
+    let seen = 0;
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (node.nodeType === 3) {
+        seen += 1;
+        if (seen > MAX_TEXT_NODES) break;
+        append(node.parentElement, node.nodeValue || '');
+      } else if (node.tagName === 'BR') {
+        append(node.parentElement, ' ');
+      }
+    }
+    const names = new Set();
+    for (const snap of out) if (snap.name) names.add(snap.name);
+    const texts = [];
+    for (const owner of owners) {
+      const text = collapse(parts.get(owner));
+      if (text && !names.has(text)) texts.push(text);
+    }
+    return texts;
+  };
   const out = [];
   for (const el of Array.from(doc.querySelectorAll('*'))) {
     const role = roleOf(el);
@@ -38541,7 +38634,13 @@ var SNAPSHOT_SCRIPT = String.raw`(() => {
     if (tag === 'a' && el.hasAttribute('href')) snap.href = el.href;
     out.push(snap);
   }
-  return out;
+  let texts = [];
+  try {
+    texts = collectTexts();
+  } catch (e) {
+    texts = [];
+  }
+  return { elements: out, texts };
 })()`;
 function escapeSelectorValue(value) {
   return value.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
@@ -38622,9 +38721,23 @@ function originOf(url2) {
     return void 0;
   }
 }
+function normalizePageSnapshot(value) {
+  if (Array.isArray(value)) return { elements: value, texts: [] };
+  if (value !== null && typeof value === "object") {
+    const record2 = value;
+    const elements = Array.isArray(record2.elements) ? record2.elements : [];
+    const texts = Array.isArray(record2.texts) ? record2.texts.filter((item) => typeof item === "string") : [];
+    return { elements, texts };
+  }
+  return { elements: [], texts: [] };
+}
 async function observe(options) {
   const { page, step, targetOrigin, fixtureKeys } = options;
-  const snapshots = await page.evaluate(SNAPSHOT_SCRIPT);
+  const raw = await page.evaluate(
+    SNAPSHOT_SCRIPT
+  );
+  const pageSnapshot = normalizePageSnapshot(raw);
+  const snapshots = pageSnapshot.elements;
   const lowerNames = snapshots.map((s) => s.name.toLowerCase());
   const elements = snapshots.map((snap, index) => {
     const lower = lowerNames[index] ?? "";
@@ -38656,6 +38769,7 @@ async function observe(options) {
     title: sanitizeText(await page.title(), { fixtureValues: [] }),
     domDigest: computeDomDigest(elements),
     elements,
+    textBlocks: pageSnapshot.texts.map((text) => collapse(text)).filter((text) => text.length > 0),
     navigation
   };
 }
@@ -38790,8 +38904,39 @@ function toRelativePath(url2) {
   const stripped = url2.replace(/^[A-Za-z][A-Za-z0-9+.-]*:\/\/[^/?#\s]*/, "");
   return stripped === "" || /^[?#]/.test(stripped) ? `/${stripped}` : stripped;
 }
+var TEXT_TOTAL_LIMIT = 2e3;
+function selectTextBlocks(input2) {
+  const redactFixtures = createRedactor(input2.fixtureValues);
+  const seen = /* @__PURE__ */ new Set();
+  const prepared = [];
+  let index = 0;
+  for (const block of input2.blocks) {
+    const at = index;
+    index += 1;
+    const redacted = input2.redactText ? input2.redactText(redactFixtures(block)) : redactFixtures(block);
+    const text = sanitizeText(redacted, { maxLength: PATH_TEXT_LIMIT, fixtureValues: [] });
+    if (seen.has(text)) continue;
+    seen.add(text);
+    prepared.push({ text, index: at });
+  }
+  prepared.sort(
+    (a, b) => proximityScore(b.text, input2.changeTerms) - proximityScore(a.text, input2.changeTerms) || a.index - b.index
+  );
+  const selected = [];
+  let used = 0;
+  for (const item of prepared) {
+    if (used + item.text.length > TEXT_TOTAL_LIMIT) break;
+    selected.push(item.text);
+    used += item.text.length;
+  }
+  return selected;
+}
 function buildStateText(input2) {
-  const lines = [`claim: ${input2.claim}`, `page: ${input2.path}`, `title: ${input2.title}`, "history:"];
+  const lines = [`claim: ${input2.claim}`, `page: ${input2.path}`, `title: ${input2.title}`, "text:"];
+  for (const block of input2.text) {
+    lines.push(`- "${block}"`);
+  }
+  lines.push("history:");
   for (const entry2 of input2.history) {
     lines.push(`step ${entry2.step}: ${entry2.kind} ${entry2.description} -> ${entry2.result}`);
   }
@@ -38803,6 +38948,12 @@ function buildDecisionRequest(input2) {
     claim: redact3(input2.claim.replace(/[\s\p{Cc}]+/gu, " ").trim()),
     path: redact3(toRelativePath(input2.observation.url)),
     title: redact3(input2.observation.title),
+    text: selectTextBlocks({
+      blocks: input2.observation.textBlocks ?? [],
+      changeTerms: input2.changeTerms,
+      fixtureValues: input2.fixtureValues,
+      redactText: input2.redactText
+    }),
     history: input2.history.map((entry2) => ({ ...entry2, description: redact3(entry2.description) }))
   });
   return {
@@ -39330,6 +39481,8 @@ async function runLoop(input2) {
     url: redact3(source.url),
     title: redact3(source.title),
     navigation: source.navigation.map(redact3),
+    // Page text stays inside the loop. Published copies, including LoopStageError.partial, carry none.
+    textBlocks: [],
     elements: source.elements.map((element) => {
       const copy = { ...element, name: redact3(element.name), locator: redact3(element.locator) };
       if (element.href !== void 0) copy.href = redact3(element.href);
@@ -39499,7 +39652,9 @@ async function runLoop(input2) {
         options,
         history,
         targetOrigin,
-        fixtureValues
+        fixtureValues,
+        changeTerms,
+        ...input2.redactText !== void 0 ? { redactText: input2.redactText } : {}
       });
       let response;
       try {
@@ -40402,6 +40557,7 @@ function createBrowserCapability(deps) {
       };
       const fixtures = runtime.fixtures ?? {};
       const selected = selectClaim(claims, assessment);
+      const redactText = deps.makeRedactText?.(config2, deps.env);
       let target;
       let browser;
       try {
@@ -40429,6 +40585,7 @@ function createBrowserCapability(deps) {
         };
         if (signal !== void 0) loopInput.signal = signal;
         if (deps.clock !== void 0) loopInput.clock = deps.clock;
+        if (redactText !== void 0) loopInput.redactText = redactText;
         const launched = browser;
         if (launched.resizePng !== void 0) {
           loopInput.resizeImage = (png, maxSide, timeoutMs) => launched.resizePng(png, maxSide, timeoutMs);
@@ -40487,6 +40644,13 @@ function supportedSurfaces(registry2) {
   return out;
 }
 
+// packages/ce/src/run/redact-text.ts
+function makeRedactText(config2, env) {
+  const secrets = collectSecretValues(env);
+  const configuredPatterns = (config2.context?.redact ?? []).map((item) => compileRedactPattern(item));
+  return (text) => redact2(text, { secrets, configuredPatterns, textKind: "text" }).text;
+}
+
 // packages/ce/src/run/resolve.ts
 function resolveAfterAssessment(input2) {
   const resolveInput = {
@@ -40516,7 +40680,7 @@ function withDefaults(options) {
     cliOptions: options.cliOptions ?? {},
     createGateway: options.createGateway ?? createJevGateway,
     // Playwright is imported lazily inside the capability, never here.
-    capabilities: options.capabilities ?? createCapabilityRegistry([createBrowserCapability({ cwd, env, openTarget })]),
+    capabilities: options.capabilities ?? createCapabilityRegistry([createBrowserCapability({ cwd, env, openTarget, makeRedactText })]),
     now: options.now ?? (() => /* @__PURE__ */ new Date()),
     stderr: options.stderr ?? process.stderr,
     fs: options.bundleFs ?? fsPromises
