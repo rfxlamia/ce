@@ -74,13 +74,23 @@ const CLAIMS_HEADING = /^#{1,4}[ \t]+claims?[ \t]*:?(?:[ \t]+#+)?[ \t]*$/i;
 /** Text of a list item that is an unchecked GFM task (Decision D32). */
 const UNCHECKED_TASK = /^\[ \](?:\s|$)/;
 
-/** Split one sentence-run segment [start,end) at terminal punctuation; trimmed offsets. */
-function sentenceRanges(text: string, start: number, end: number): { start: number; end: number }[] {
+/**
+ * Split one sentence-run segment [start,end) at terminal punctuation; trimmed offsets.
+ * With `lowercaseContinues`, a break followed by a lowercase letter is not a split, so
+ * `e.g. a cache` stays in one sentence (comment text, ADR 0007). Prose keeps the old rule.
+ */
+function sentenceRanges(
+  text: string,
+  start: number,
+  end: number,
+  lowercaseContinues = false,
+): { start: number; end: number }[] {
   const out: { start: number; end: number }[] = [];
   let pos = start;
   for (let i = start; i < end; i++) {
     const c = text[i];
     if ((c === '.' || c === '!' || c === '?') && (i + 1 >= end || /\s/.test(text[i + 1]!))) {
+      if (lowercaseContinues && /^\s+\p{Ll}/u.test(text.slice(i + 1, end))) continue;
       const range = trimmedRange(text, pos, i + 1);
       if (range) out.push(range);
       pos = i + 1;
@@ -534,7 +544,7 @@ function sentencesFromParagraph(path: string, fileProv: Provenance, lines: Comme
     for (let k = 0; k < line.content.length; k++) lineAt.push(line.line);
   }
   const out: Raw[] = [];
-  for (const range of sentenceRanges(text, 0, text.length)) {
+  for (const range of sentenceRanges(text, 0, text.length, true)) {
     const sentence = text.slice(range.start, range.end);
     if (!isWholeSentence(sentence)) continue;
     const a = lineAt[range.start]!;

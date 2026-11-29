@@ -97,6 +97,19 @@ describe('extractCandidates', () => {
     ]);
   });
 
+  it('does not split a comment sentence at an abbreviation followed by lowercase', () => {
+    const f = file('src/a.ts', ['// Uses e.g. a cache for lookups.', '// Retries i.e. twice.']);
+    const r = extractCandidates(ctx({ files: [f] }));
+    expect(r.candidates.map((c) => [c.text, c.provenance.location])).toEqual([
+      ['Uses e.g. a cache for lookups.', 'src/a.ts:1'],
+      ['Retries i.e. twice.', 'src/a.ts:2'],
+    ]);
+  });
+
+  it('keeps prose splitting at an abbreviation unchanged', () => {
+    expect(splitProse('Uses e.g. a cache.')).toEqual(['Uses e.g.', 'a cache.']);
+  });
+
   it('splits a comment line that holds two sentences and keeps path:line', () => {
     const f = file('src/a.ts', [
       'const x = 1;',
