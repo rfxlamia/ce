@@ -6,8 +6,9 @@
  * Type-only dependency on Playwright, no import of the Jev SDK, no `fetch`.
  *
  * `finish()` takes the final screenshot and sends the single Final_Image_Request
- * (`state_reached` + `locate_subject`) through the gateway. `subjectBox` holds the Box answer
- * as fractions of the screenshot (`x`, `y` top-left), not pixels.
+ * (`state_reached` + `locate_subject`) through the gateway. When step 0 scored strictly
+ * better than the last decided page, that screenshot is taken after reloading step 0.
+ * `subjectBox` holds the Box answer as fractions of the screenshot (`x`, `y` top-left), not pixels.
  */
 
 import { mkdir, readFile } from 'node:fs/promises';
@@ -35,7 +36,7 @@ import {
   type Option,
   type StepHistoryEntry,
 } from './decide.js';
-import { execute, isSameOrigin } from './execute.js';
+import { execute, isSameOrigin, withOriginGuard } from './execute.js';
 import { computeDomDigest, createRedactor, observe, type Observation } from './observe.js';
 import type { PlaywrightPage } from './playwright-types.js';
 
@@ -75,6 +76,15 @@ export interface LoopResult {
   stopReason: StopReason;
   /** Distinct returned model ids of the decide calls and the final image call, in order of first appearance. */
   modelIds: string[];
+  /**
+   * Which page the final screenshot shows. `step` is 0 when the loop tried to return to
+   * the start page. The file name stays `step-<last>-final.png`. Absent when the loop
+   * threw before `finish`.
+   */
+  finalPage?: {
+    step: number;
+    reason: 'last' | 'start-page' | 'return-mismatch' | 'return-failed';
+  };
 }
 
 export interface LoopClock {
@@ -274,6 +284,14 @@ export async function runLoop(input: RunLoopInput): Promise<LoopResult> {
   const routeUrls = resolveRoutes(routes, targetOrigin);
   let currentStep = 0;
   let lastDomText: number | undefined;
+  /** Step 0's `state_reached_dom`, kept even when that decision did not score. */
+  let step0Score: number | undefined;
+  /** Score of the most recent decision. Undefined when that decision did not score. */
+  let lastScore: number | undefined;
+  /** Step of the most recent decision. The observation after it may still be undecided. */
+  let lastDecidedStep: number | undefined;
+  /** Step 0's raw URL and digest. Loop memory only; never copied onto a published result. */
+  let start: { rawUrl: string; digest: string } | undefined;
   const stateReachedHits: number[] = [];
   let endedWithDone = false;
 
@@ -479,6 +497,62 @@ export async function runLoop(input: RunLoopInput): Promise<LoopResult> {
     }
   };
 
+  const pageUrl = (): string | undefined => {
+    try {
+      if (page.isClosed()) return undefined;
+      return page.url();
+    } catch {
+      return undefined;
+    }
+  };
+
+  /**
+   * Reload step 0 before the final screenshot when that page scored strictly better and
+   * the reload is still possible. Returns the `finalPage` reason, or `stopped` when the
+   * reload was aborted and the capture must be skipped.
+   */
+  const replayStart = async (): Promise<'stopped' | 'start-page' | 'return-mismatch' | 'return-failed'> => {
+    const saved = start;
+    if (saved === undefined) return 'return-failed';
+    try {
+      const guarded = await guard(
+        withOriginGuard(page, targetOrigin, async () => {
+          await page.goto(saved.rawUrl, { timeout: callTimeout() });
+        }),
+      );
+      if (guarded === STOPPED) return 'stopped';
+      if (guarded.blockedOrigin !== undefined) {
+        onEvent({ step: currentStep, kind: 'refusal', detail: 'final page: return to step 0 failed' });
+        return 'return-failed';
+      }
+    } catch (cause) {
+      if (isTimeoutError(cause)) {
+        onEvent({ step: currentStep, kind: 'refusal', detail: 'final page: return to step 0 failed' });
+        return 'return-failed';
+      }
+      throw fail(cause);
+    }
+    await settle();
+    try {
+      const digest = (await observeRaw(currentStep)).domDigest;
+      return digest === saved.digest ? 'start-page' : 'return-mismatch';
+    } catch (cause) {
+      throw fail(cause);
+    }
+  };
+
+  const shouldReplay = (stopReason: StopReason): boolean => {
+    if (stopReason === 'reached' || stopReason === 'aborted') return false;
+    if (loopAbort.signal.aborted) return false;
+    if (remainingMs() <= 0) return false;
+    if (step0Score === undefined || lastScore === undefined || start === undefined) return false;
+    if (lastDecidedStep !== currentStep) return false;
+    if (!(lastScore < step0Score)) return false;
+    const url = pageUrl();
+    if (url === undefined || url === start.rawUrl) return false;
+    return isSameOrigin(url, targetOrigin);
+  };
+
   const finish = async (stopReason: StopReason): Promise<LoopResult> => {
     const textReached = stateReachedHits.length > 0 || endedWithDone;
     const finalSignals: LoopResult['finalSignals'] = {};
@@ -492,6 +566,19 @@ export async function runLoop(input: RunLoopInput): Promise<LoopResult> {
       stopReason,
       modelIds,
     };
+
+    const finalPage: NonNullable<LoopResult['finalPage']> = { step: currentStep, reason: 'last' };
+    let skipCapture = false;
+    if (shouldReplay(stopReason)) {
+      const replayed = await replayStart();
+      if (replayed === 'stopped') skipCapture = true;
+      else {
+        finalPage.step = 0;
+        finalPage.reason = replayed;
+      }
+    }
+    result.finalPage = finalPage;
+    if (skipCapture) return result;
 
     const captured = await finalCapture();
     if (captured === undefined) return result; // no screenshot, no image request (10.9)
@@ -524,6 +611,7 @@ export async function runLoop(input: RunLoopInput): Promise<LoopResult> {
     try {
       const raw = await observeRaw(0);
       observation = { ...raw, navigation: withRoutes(raw.navigation), screenshot: '' };
+      start = { rawUrl: page.url(), digest: observation.domDigest };
     } catch (cause) {
       throw fail(cause);
     }
@@ -565,6 +653,9 @@ export async function runLoop(input: RunLoopInput): Promise<LoopResult> {
         lastDomText = stateReachedDom;
         if (stateReachedDom >= REACHED_THRESHOLD) stateReachedHits.push(stateReachedDom);
       }
+      if (currentStep === 0) step0Score = stateReachedDom;
+      lastScore = stateReachedDom;
+      lastDecidedStep = currentStep;
 
       if (stateReachedDom !== undefined && stateReachedDom >= REACHED_THRESHOLD) {
         // Reached: stop with no Action. Logged as `done`, the Action that was not taken.

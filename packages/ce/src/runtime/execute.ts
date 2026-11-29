@@ -83,7 +83,7 @@ function resolveLocation(location: string, base: string): string | undefined {
  * Target_Origin. Sub-resource requests are continued. The interceptor is removed afterwards
  * (Requirements 5.3, 5.4, 5.5, 5.7). Returns the blocked origin when something was aborted.
  */
-async function withOriginGuard(
+export async function withOriginGuard(
   page: PlaywrightPage,
   targetOrigin: string,
   act: () => Promise<void>,
