@@ -27373,12 +27373,13 @@ var LIST_MARKER = /^(\s*)(?:[-*+]|\d+\.)\s+/;
 var HEADING = /^(#{1,6})(?:\s|$)/;
 var CLAIMS_HEADING = /^#{1,4}[ \t]+claims?[ \t]*:?(?:[ \t]+#+)?[ \t]*$/i;
 var UNCHECKED_TASK = /^\[ \](?:\s|$)/;
-function sentenceRanges(text, start, end) {
+function sentenceRanges(text, start, end, lowercaseContinues = false) {
   const out = [];
   let pos = start;
   for (let i = start; i < end; i++) {
     const c = text[i];
     if ((c === "." || c === "!" || c === "?") && (i + 1 >= end || /\s/.test(text[i + 1]))) {
+      if (lowercaseContinues && new RegExp("^\\s+\\p{Ll}", "u").test(text.slice(i + 1, end))) continue;
       const range2 = trimmedRange(text, pos, i + 1);
       if (range2) out.push(range2);
       pos = i + 1;
@@ -27752,7 +27753,7 @@ function sentencesFromParagraph(path8, fileProv, lines) {
     for (let k = 0; k < line.content.length; k++) lineAt.push(line.line);
   }
   const out = [];
-  for (const range2 of sentenceRanges(text, 0, text.length)) {
+  for (const range2 of sentenceRanges(text, 0, text.length, true)) {
     const sentence = text.slice(range2.start, range2.end);
     if (!isWholeSentence(sentence)) continue;
     const a = lineAt[range2.start];
