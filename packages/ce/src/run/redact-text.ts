@@ -13,6 +13,7 @@ export function makeRedactText(
   env: NodeJS.ProcessEnv | Record<string, string | undefined>,
 ): (text: string) => string {
   const secrets = collectSecretValues(env);
+  // Patterns come from validated config; compile errors are caught earlier at config load.
   const configuredPatterns = (config.context?.redact ?? []).map((item) => compileRedactPattern(item));
   return (text) => redact(text, { secrets, configuredPatterns, textKind: 'text' }).text;
 }
