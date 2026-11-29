@@ -47,4 +47,11 @@ describe('observe text blocks', () => {
     const link = observation.elements.find((element) => element.role === 'link');
     expect(link?.name).toBe('latest report');
   }, 60000);
+
+  it('AC3: hidden text is excluded', async () => {
+    const observation = await observeBody(
+      '<p style="display:none">A.</p><p style="visibility:hidden">B.</p><div style="height:0;overflow:hidden"><p>C.</p></div><div aria-hidden="true"><p>D.</p></div><p>E.</p>',
+    );
+    expect(observation.textBlocks).toEqual(['E.']);
+  }, 60000);
 });

@@ -249,10 +249,44 @@ const SNAPSHOT_SCRIPT = String.raw`(() => {
   };
   const count = (selector) => { try { return doc.querySelectorAll(selector).length; } catch (e) { return 0; } };
   const MAX_TEXT_NODES = 2000;
+  const displayCache = new Map();
+  const visibleCache = new Map();
+  const ariaHiddenCache = new Map();
+  const displayOf = (el) => {
+    let display = displayCache.get(el);
+    if (display === undefined) {
+      display = getComputedStyle(el).display;
+      displayCache.set(el, display);
+    }
+    return display;
+  };
+  const visibleOf = (el) => {
+    let visible = visibleCache.get(el);
+    if (visible === undefined) {
+      visible = isVisible(el);
+      visibleCache.set(el, visible);
+    }
+    return visible;
+  };
+  const inAriaHidden = (el) => {
+    if (!el) return false;
+    const cached = ariaHiddenCache.get(el);
+    if (cached !== undefined) return cached;
+    const chain = [];
+    let hidden = false;
+    for (let node = el; node; node = node.parentElement) {
+      const known = ariaHiddenCache.get(node);
+      if (known !== undefined) { hidden = known; break; }
+      chain.push(node);
+      if (node.getAttribute('aria-hidden') === 'true') { hidden = true; break; }
+    }
+    for (const node of chain) ariaHiddenCache.set(node, hidden);
+    return hidden;
+  };
   const ownerOf = (node) => {
     let el = node.parentElement;
     while (el && el !== doc.documentElement) {
-      if (getComputedStyle(el).display !== 'inline') return el;
+      if (displayOf(el) !== 'inline') return el;
       el = el.parentElement;
     }
     return null;
@@ -267,8 +301,9 @@ const SNAPSHOT_SCRIPT = String.raw`(() => {
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       seen += 1;
       if (seen > MAX_TEXT_NODES) break;
+      if (inAriaHidden(node.parentElement)) continue;
       const owner = ownerOf(node);
-      if (!owner) continue;
+      if (!owner || !visibleOf(owner)) continue;
       const previous = parts.get(owner);
       if (previous === undefined) owners.push(owner);
       parts.set(owner, (previous || '') + (node.nodeValue || ''));
