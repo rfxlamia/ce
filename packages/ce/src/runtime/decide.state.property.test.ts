@@ -67,6 +67,7 @@ describe('Property 9: State text is a deterministic, origin-free round trip', ()
             history,
             targetOrigin: origin,
             fixtureValues: [],
+            changeTerms: new Set<string>(),
           });
         const a = request(target.origin);
         // Same scenario on a different scheme and port: identical bytes.

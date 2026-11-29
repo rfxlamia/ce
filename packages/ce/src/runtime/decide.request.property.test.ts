@@ -54,6 +54,7 @@ describe('buildDecisionRequest properties', () => {
             history,
             targetOrigin: ORIGIN,
             fixtureValues: [],
+            changeTerms: new Set<string>(),
           });
           expect(request.stage).toBe('runtime');
           expect(Object.keys(request.questions).sort()).toEqual(['next_action', 'state_reached_dom']);
@@ -86,6 +87,7 @@ describe('buildDecisionRequest properties', () => {
       history: [],
       targetOrigin: ORIGIN,
       fixtureValues: [],
+      changeTerms: new Set<string>(),
     });
     const criteria = JSON.stringify(request.questions['next_action']!.question);
     expect(criteria).toContain('done');

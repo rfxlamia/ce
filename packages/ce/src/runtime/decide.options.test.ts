@@ -46,7 +46,7 @@ describe('buildDecisionRequest and mapAnswerToAction', () => {
   it('builds a text-only request with two questions, path-only state', () => {
     const request = buildDecisionRequest({
       claim: 'c', observation: obs([]), options: [], history: [{ step: 1, kind: 'click', description: 'e0: button "X"', result: 'changed' }],
-      targetOrigin: ORIGIN, fixtureValues: [],
+      targetOrigin: ORIGIN, fixtureValues: [], changeTerms: new Set<string>(),
     });
     expect(Object.keys(request.questions)).toEqual(['next_action', 'state_reached_dom']);
     expect(typeof request.state).toBe('string');
