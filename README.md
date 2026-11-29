@@ -117,6 +117,17 @@ of the base branch.
   the reason `source-malformed`, and no file is read. Write
   `reports/junit.xml` or `reports/**/*.xml` instead.
 
+  Known limitation: CE judges whether the existing Checks already cover a
+  Claim from two inputs only, the JUnit test case names and the test file
+  patches in the diff. It does not read test source outside the diff or
+  coverage data. Without `context.checks`, CE has no test names, so it
+  usually finds the Checks not adequate and collects Evidence for more
+  Claims. Run your tests with a JUnit reporter (for example
+  `vitest --reporter=junit --outputFile=reports/junit.xml`) and pass that
+  file before CE runs. A test name that states the behavior, such as
+  `returns 429 after 100 requests in one minute`, gives CE the most
+  signal.
+
 ## GitHub Action
 
 The Action runs CE on a pull request and posts one evidence comment. Copy
