@@ -300,7 +300,7 @@ Steps:
 7. Write failing test for: the total cap (AC7)
    Test file: `packages/ce/src/runtime/decide.text.test.ts`
    Level: unit
-   Test intent: Given 30 distinct 100-char blocks (score 0) / Then the result is the first 20 blocks (sum 2000), and block 21 onward is absent. Given blocks of lengths [1500, 600, 10] / Then the result is only the first block (the 600 overflows, so it and the 10 after it are dropped).
+   Test intent: Given 30 distinct 100-char blocks (score 0) / Then the result is the first 20 blocks (sum 2000), and block 21 onward is absent. Given blocks of lengths [1500, 600, 10] / Then all three are kept as 200, 200, 10 (the cap counts post-cut lengths, per spec AC7; corrected after the T2 audit). Given 11 distinct 500-char blocks plus 'ok' / Then only the first 10 (200 each) are kept, and the 11th and 'ok' are dropped.
    Exercise through: `selectTextBlocks`
    Test doubles: none
    Expected RED: no cap, so all blocks are returned
