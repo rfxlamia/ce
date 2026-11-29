@@ -139,7 +139,7 @@ describe('extractCandidates', () => {
     for (const path of skipped) {
       expect(extractCandidates(ctx({ files: [file(path, [sentence])] })).candidates, path).toEqual([]);
     }
-    const kept = ['src/tester.ts', 'src/testing/util.ts', 'test.ts', 'src/dist.ts'];
+    const kept = ['src/tester.ts', 'src/testing/util.ts', 'test.ts', 'src/dist.ts', 'src/Test/a.ts', 'Dist/a.ts'];
     for (const path of kept) {
       const r = extractCandidates(ctx({ files: [file(path, [sentence])] }));
       expect(r.candidates.map((c) => c.text), path).toEqual(['A whole sentence stays.']);

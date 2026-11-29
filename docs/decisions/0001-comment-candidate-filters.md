@@ -16,13 +16,15 @@ Two filters, both built in. There is no `ce.yml` configuration.
 
 ### Path filter
 
-`isSkippedCommentPath` splits the path on `/`. The directory segments are every segment except the last. A path is skipped when any directory segment is exactly one of these names, compared case-sensitively:
+`isSkippedCommentPath` skips every Test_File as the Budgeter already defines it (Requirement 7.2, `isTestFile` in `context/budget.ts`): a directory segment `test`, `tests`, `__tests__` or `e2e`, or `.test.` / `.spec.` in the base name. The comment filter reuses that function, so the two definitions cannot drift.
 
-`test`, `tests`, `__tests__`, `__mocks__`, `__snapshots__`, `fixtures`, `__fixtures__`, `dist`, `e2e`
+On top of it, a path is skipped when any directory segment (every `/`-separated segment except the last) is exactly one of these names, compared case-sensitively:
 
-A path is also skipped when the basename contains one of:
+`__mocks__`, `__snapshots__`, `fixtures`, `__fixtures__`, `dist`
 
-`.test.`, `.spec.`, `.testsupport.`, `.testing.`, `.arbitraries.`
+or when the base name contains one of:
+
+`.testsupport.`, `.testing.`, `.arbitraries.`
 
 Intended hits in this repo: `packages/ce/src/jev/fixtures`, `packages/ce/src/evidence/report/fixtures`, `action/dist`.
 
@@ -41,7 +43,11 @@ In `extractCandidates`, a skipped path is ignored before `commentLines` runs. Af
 The spec file is not edited. This ADR records where the code now differs from it.
 
 - The last sentence of Requirement 9.15 ("candidates from every other Comment_Line") no longer holds. A Comment_Line that is not a whole sentence is dropped, and every Comment_Line on a skipped path is dropped.
-- Test criteria 11.12 and 11.26 changed inputs and expectations. The block-comment example now uses a whole sentence, and `// - [ ] todo` is no longer kept. `// - [ ] Todo.` is kept.
+- Test criteria whose inputs or expectations changed:
+  - 11.3 (substring property): generated Comment_Lines are now either whole sentences, which must keep the substring and `location` property, or lowercase fragments, which must yield no candidate.
+  - 11.17 (`/** … */` block example): the `* - not a list item` continuation line becomes `* - Not a list item.`.
+  - 11.25 (Directive_Comment examples): the ordinary neighbor comments are whole sentences, for example `# Real comment.`.
+  - 11.26: `// - [ ] todo` is no longer kept. `// - [ ] Todo.` is kept.
 - Requirement 9.14 is unchanged: comment list markers are still content, never list items.
 - Decision D14 and Requirements 9.2 and 9.3 are kept. One comment line is one candidate, the text is an exact substring of the source, and `location` is `path:line`.
 
@@ -49,6 +55,7 @@ The spec file is not edited. This ADR records where the code now differs from it
 
 - A multi-line comment keeps only its whole-sentence lines.
 - A whole-sentence-shaped line of a multi-line comment still survives on non-test paths (known limit).
+- The lowercase check looks only at the first character. A line that starts with a non-letter (`-`, a digit, a backtick, `[`) and ends in terminal punctuation passes, for example `// - not a list item.` (known limit).
 - Decision D31's commented-out-code limit is reduced, not removed (for example `// Foo.bar().` still passes).
 
 ## Issue #54 coverage

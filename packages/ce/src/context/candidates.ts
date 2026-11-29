@@ -2,6 +2,7 @@
 // trimmed slices of already-redacted, already-budgeted text. Never rewrites
 // text, never calls Jev, never imports from jev/.
 
+import { isTestFile } from './budget.js';
 import type { BudgetedChangeContext, ChangedFile, ClaimCandidate, Provenance } from './types.js';
 
 export const CANDIDATE_CAP = 50;
@@ -162,36 +163,22 @@ function isDirective(content: string): boolean {
   return DIRECTIVES.some((d) => content.includes(d)) || LICENSE.test(content);
 }
 
-/**
- * Directory segments whose comments are not Claim candidates.
- * Exact and case-sensitive. Built in; not configurable in ce.yml.
- * Issue #54, ADR 0001 (`docs/decisions/0001-comment-candidate-filters.md`).
- */
-const SKIPPED_COMMENT_DIRS = new Set([
-  'test',
-  'tests',
-  '__tests__',
-  '__mocks__',
-  '__snapshots__',
-  'fixtures',
-  '__fixtures__',
-  'dist',
-  'e2e',
-]);
+// Comment candidate filters. Built in, not configurable in ce.yml.
+// Decision record: docs/decisions/0001-comment-candidate-filters.md.
+
+/** Directory segments, beyond the Test_File ones, whose comments are not candidates. Exact match. */
+const SKIPPED_COMMENT_DIRS = new Set(['__mocks__', '__snapshots__', 'fixtures', '__fixtures__', 'dist']);
+
+/** Base-name substrings, beyond `.test.` / `.spec.`, that mark a test-support module. */
+const SKIPPED_BASENAME_MARKERS = ['.testsupport.', '.testing.', '.arbitraries.'];
 
 /**
- * Basename substrings that mark a test, fixture or arbitrary module.
- * Issue #54, ADR 0001 (`docs/decisions/0001-comment-candidate-filters.md`).
- */
-const SKIPPED_BASENAME_MARKERS = ['.test.', '.spec.', '.testsupport.', '.testing.', '.arbitraries.'];
-
-/**
- * True when comment lines at `path` are not Claim candidates.
- * Directory segments are every `/`-separated segment except the last, so a
- * file named `test` or `dist.ts` is not skipped.
- * Issue #54, ADR 0001 (`docs/decisions/0001-comment-candidate-filters.md`).
+ * True when comment lines at `path` are not Claim candidates: a Test_File, or a fixture,
+ * snapshot, mock, build-output or test-support path. Only directory segments are compared,
+ * so a file named `test` or `dist.ts` is not skipped.
  */
 function isSkippedCommentPath(path: string): boolean {
+  if (isTestFile(path)) return true;
   const segments = path.split('/');
   const base = segments[segments.length - 1] ?? '';
   const dirs = segments.slice(0, -1);
@@ -199,10 +186,9 @@ function isSkippedCommentPath(path: string): boolean {
 }
 
 /**
- * True when trimmed, marker-stripped comment content is one whole sentence.
- * It must not start with a lowercase letter, and it must end in terminal
- * punctuation, optionally followed by a closing quote or bracket.
- * Issue #54, ADR 0001. Keeps Decision D14: one comment line stays one candidate.
+ * True when trimmed, marker-stripped comment content is one whole sentence: it does not
+ * start with a lowercase letter and ends in terminal punctuation, optionally followed by
+ * a closing quote or bracket. One comment line stays one candidate (D14).
  */
 function isWholeSentence(content: string): boolean {
   return !/^\p{Ll}/u.test(content) && /[.!?。！？]["'”’)\]」』»]*$/u.test(content);
@@ -401,12 +387,9 @@ export function extractCandidates(context: BudgetedChangeContext): ExtractResult
     for (const text of splitProse(commit.message)) raw.push({ text, provenance: commit.provenance });
   }
   for (const file of change.files) {
-    // Issue #54, ADR 0001: test, fixture and build-output paths contribute no comment candidates.
     if (isSkippedCommentPath(file.path)) continue;
     for (const { content, line } of commentLines(file)) {
-      if (!content || isDirective(content)) continue;
-      // Issue #54, ADR 0001: a fragment is not a candidate. D14 still holds for the lines that remain.
-      if (!isWholeSentence(content)) continue;
+      if (!content || isDirective(content) || !isWholeSentence(content)) continue;
       raw.push({
         text: content,
         provenance: { ...file.provenance, location: `${file.path}:${line}` },

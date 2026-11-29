@@ -45,7 +45,7 @@ describe('candidate extraction examples', () => {
     expect(r.candidates.every((c) => c.provenance.location === 'abc')).toBe(true);
   });
 
-  it('block comment with * continuations yields no list items and exact path:line (9.8, 11.12)', () => {
+  it('block comment with * continuations yields no list items and exact path:line (9.8, 11.17)', () => {
     const f = file(
       'src/a.ts',
       ['const x = 1;', '/**', ' * - Not a list item.', ' * Retries on failure.', ' */', 'const y = 2;'],
