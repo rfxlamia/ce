@@ -2,6 +2,7 @@
 // trimmed slices of already-redacted, already-budgeted text. Never rewrites
 // text, never calls Jev, never imports from jev/.
 
+import { isTestFile } from './budget.js';
 import type { BudgetedChangeContext, ChangedFile, ClaimCandidate, Provenance } from './types.js';
 
 export const CANDIDATE_CAP = 50;
@@ -160,6 +161,37 @@ const LICENSE = /^(?:copyright|spdx-license-identifier|licensed under|all rights
 
 function isDirective(content: string): boolean {
   return DIRECTIVES.some((d) => content.includes(d)) || LICENSE.test(content);
+}
+
+// Comment candidate filters. Built in, not configurable in ce.yml.
+// Decision record: docs/decisions/0001-comment-candidate-filters.md.
+
+/** Directory segments, beyond the Test_File ones, whose comments are not candidates. Exact match. */
+const SKIPPED_COMMENT_DIRS = new Set(['__mocks__', '__snapshots__', 'fixtures', '__fixtures__', 'dist']);
+
+/** Base-name substrings, beyond `.test.` / `.spec.`, that mark a test-support module. */
+const SKIPPED_BASENAME_MARKERS = ['.testsupport.', '.testing.', '.arbitraries.'];
+
+/**
+ * True when comment lines at `path` are not Claim candidates: a Test_File, or a fixture,
+ * snapshot, mock, build-output or test-support path. Only directory segments are compared,
+ * so a file named `test` or `dist.ts` is not skipped.
+ */
+function isSkippedCommentPath(path: string): boolean {
+  if (isTestFile(path)) return true;
+  const segments = path.split('/');
+  const base = segments[segments.length - 1] ?? '';
+  const dirs = segments.slice(0, -1);
+  return dirs.some((d) => SKIPPED_COMMENT_DIRS.has(d)) || SKIPPED_BASENAME_MARKERS.some((m) => base.includes(m));
+}
+
+/**
+ * True when trimmed, marker-stripped comment content is one whole sentence: it does not
+ * start with a lowercase letter and ends in terminal punctuation, optionally followed by
+ * a closing quote or bracket. One comment line stays one candidate (D14).
+ */
+function isWholeSentence(content: string): boolean {
+  return !/^\p{Ll}/u.test(content) && /[.!?。！？]["'”’)\]」』»]*$/u.test(content);
 }
 
 /** Content between the last stripped opener and a closer; trimmed exact slice. */
@@ -355,8 +387,9 @@ export function extractCandidates(context: BudgetedChangeContext): ExtractResult
     for (const text of splitProse(commit.message)) raw.push({ text, provenance: commit.provenance });
   }
   for (const file of change.files) {
+    if (isSkippedCommentPath(file.path)) continue;
     for (const { content, line } of commentLines(file)) {
-      if (!content || isDirective(content)) continue;
+      if (!content || isDirective(content) || !isWholeSentence(content)) continue;
       raw.push({
         text: content,
         provenance: { ...file.provenance, location: `${file.path}:${line}` },

@@ -45,14 +45,14 @@ describe('candidate extraction examples', () => {
     expect(r.candidates.every((c) => c.provenance.location === 'abc')).toBe(true);
   });
 
-  it('block comment with * continuations yields no list items and exact path:line (9.8, 11.12)', () => {
+  it('block comment with * continuations yields no list items and exact path:line (9.8, 11.17)', () => {
     const f = file(
       'src/a.ts',
-      ['const x = 1;', '/**', ' * - not a list item', ' * Retries on failure.', ' */', 'const y = 2;'],
+      ['const x = 1;', '/**', ' * - Not a list item.', ' * Retries on failure.', ' */', 'const y = 2;'],
       10,
     );
     const r = extractCandidates(ctx({ files: [f] }));
-    expect(r.candidates.map((c) => c.text)).toEqual(['- not a list item', 'Retries on failure.']);
+    expect(r.candidates.map((c) => c.text)).toEqual(['- Not a list item.', 'Retries on failure.']);
     expect(r.candidates.map((c) => c.provenance.location)).toEqual(['src/a.ts:12', 'src/a.ts:13']);
     expect(r.candidates.every((c) => c.provenance.provider === 'git')).toBe(true);
   });
@@ -127,7 +127,8 @@ describe('candidate extraction examples', () => {
       expect(texts(ctx({ title: '- [ ] wip' }))).toEqual([]);
       const commits = [{ sha: 'a1', message: 'fix: a\n\n- [ ] todo\n- Done item.', provenance: gitProv }];
       expect(texts(ctx({ commits }))).toEqual(['fix: a', 'Done item.']);
-      expect(texts(ctx({ files: [file('src/a.ts', ['// - [ ] todo'])] }))).toEqual(['- [ ] todo']);
+      expect(texts(ctx({ files: [file('src/a.ts', ['// - [ ] todo'])] }))).toEqual([]);
+      expect(texts(ctx({ files: [file('src/a.ts', ['// - [ ] Todo.'])] }))).toEqual(['- [ ] Todo.']);
     });
   });
 

@@ -1,6 +1,6 @@
 import { describe, it } from 'vitest';
 import fc from 'fast-check';
-import { CANDIDATE_CAP, extractCandidates } from './candidates.js';
+import { CANDIDATE_CAP, extractCandidates, splitProse } from './candidates.js';
 import type { BudgetedChangeContext, ChangedFile, Provenance } from './types.js';
 
 const RUNS = { numRuns: 100 };
@@ -20,6 +20,12 @@ const word = fc.stringMatching(/^[a-z]{3,8}$/);
 const phrase = fc.array(word, { minLength: 1, maxLength: 5 }).map((w) => w.join(' '));
 const sentence = phrase.map((p) => `${p}.`);
 const prose = fc.array(sentence, { minLength: 1, maxLength: 5 });
+/** Uppercase-first sentence, used as a whole-sentence comment (issue #54). */
+const commentSentence = phrase.map((p) => `${p.charAt(0).toUpperCase()}${p.slice(1)}.`);
+const taggedComment = fc.oneof(
+  commentSentence.map((text) => ({ text, kind: 'sentence' as const })),
+  phrase.map((text) => ({ text, kind: 'fragment' as const })),
+);
 
 function patchOf(path: string, added: string[]): ChangedFile {
   const patch = [
@@ -32,30 +38,45 @@ function patchOf(path: string, added: string[]): ChangedFile {
   return { path, status: 'added', patch, provenance: gitProv };
 }
 
+type GeneratedFile = {
+  file: ChangedFile;
+  /** 1-based lines whose comment is a lowercase fragment (issue #54). */
+  fragmentLines: number[];
+  /** 1-based lines whose comment is a whole sentence, with that comment text. */
+  sentenceLines: { line: number; text: string }[];
+};
+
 /** One generated source file per comment syntax of Requirement 9.8. */
-const fileArb = fc
+const fileArb: fc.Arbitrary<GeneratedFile> = fc
   .tuple(
     fc.constantFrom(
-      { ext: 'ts', wrap: (t: string) => [`// ${t}`] },
-      { ext: 'ts', wrap: (t: string) => [`/* ${t} */`] },
-      { ext: 'ts', wrap: (t: string) => ['/**', ` * ${t}`, ' */'] },
-      { ext: 'py', wrap: (t: string) => [`# ${t}`] },
-      { ext: 'py', wrap: (t: string) => [`"""${t}"""`] },
-      { ext: 'rb', wrap: (t: string) => [`# ${t}`] },
-      { ext: 'sql', wrap: (t: string) => [`-- ${t}`] },
-      { ext: 'html', wrap: (t: string) => [`<!-- ${t} -->`] },
-      { ext: 'md', wrap: (t: string) => [`<!-- ${t} -->`] },
+      { ext: 'ts', wrap: (t: string) => [`// ${t}`], contentAt: 0 },
+      { ext: 'ts', wrap: (t: string) => [`/* ${t} */`], contentAt: 0 },
+      { ext: 'ts', wrap: (t: string) => ['/**', ` * ${t}`, ' */'], contentAt: 1 },
+      { ext: 'py', wrap: (t: string) => [`# ${t}`], contentAt: 0 },
+      { ext: 'py', wrap: (t: string) => [`"""${t}"""`], contentAt: 0 },
+      { ext: 'rb', wrap: (t: string) => [`# ${t}`], contentAt: 0 },
+      { ext: 'sql', wrap: (t: string) => [`-- ${t}`], contentAt: 0 },
+      { ext: 'html', wrap: (t: string) => [`<!-- ${t} -->`], contentAt: 0 },
+      { ext: 'md', wrap: (t: string) => [`<!-- ${t} -->`], contentAt: 0 },
     ),
-    fc.array(fc.tuple(phrase, fc.boolean()), { minLength: 1, maxLength: 6 }),
+    fc.array(fc.tuple(taggedComment, fc.boolean()), { minLength: 1, maxLength: 6 }),
     word,
   )
   .map(([syn, items, name]) => {
     const lines: string[] = [];
-    for (const [t, withCode] of items) {
-      lines.push(...syn.wrap(t));
+    const fragmentLines: number[] = [];
+    const sentenceLines: { line: number; text: string }[] = [];
+    for (const [comment, withCode] of items) {
+      const wrapped = syn.wrap(comment.text);
+      // Line number of the comment content, counting interleaved code lines.
+      const line = lines.length + syn.contentAt + 1;
+      if (comment.kind === 'fragment') fragmentLines.push(line);
+      else sentenceLines.push({ line, text: comment.text });
+      lines.push(...wrapped);
       if (withCode) lines.push('const x = 1');
     }
-    return patchOf(`src/${name}.${syn.ext}`, lines);
+    return { file: patchOf(`src/${name}.${syn.ext}`, lines), fragmentLines, sentenceLines };
   });
 
 function addedLine(file: ChangedFile, lineNo: number): string {
@@ -80,7 +101,16 @@ describe('candidates properties', () => {
           files: fc.array(fileArb, { maxLength: 3 }),
         }),
         (g) => {
-          const files = g.files.map((f, i) => ({ ...f, path: `d${i}/${f.path}` }));
+          const built = g.files.map((item, i) => {
+            const path = `d${i}/${item.file.path}`;
+            return {
+              file: { ...item.file, path },
+              fragmentLocs: item.fragmentLines.map((line) => `${path}:${line}`),
+              sentenceLines: item.sentenceLines.map((s) => ({ ...s, loc: `${path}:${s.line}` })),
+            };
+          });
+          const files = built.map((b) => b.file);
+          const fragmentLocs = new Set(built.flatMap((b) => b.fragmentLocs));
           const fields = new Map<string, string>();
           fields.set('title', g.title.join(' '));
           fields.set('description', g.description.join('\n\n'));
@@ -108,6 +138,8 @@ describe('candidates properties', () => {
           );
           for (const c of out.candidates) {
             const loc = c.provenance.location ?? '';
+            // A fragment line never becomes a candidate (issue #54).
+            if (fragmentLocs.has(loc)) return false;
             const field = fields.get(loc);
             if (field !== undefined) {
               if (!field.includes(c.text)) return false;
@@ -117,6 +149,22 @@ describe('candidates properties', () => {
             if (!m) return false;
             const f = files.find((x) => x.path === m[1]);
             if (!f || !addedLine(f, Number(m[2])).includes(c.text)) return false;
+          }
+          // Sentence comment lines still become candidates, so the substring
+          // check above runs on them. Dedup keeps the first occurrence.
+          const seen = new Set<string>([
+            ...claims.map((c) => c.text),
+            ...splitProse(fields.get('title') ?? ''),
+            ...splitProse(fields.get('description') ?? ''),
+            ...commits.flatMap((c) => splitProse(c.message)),
+          ]);
+          for (const b of built) {
+            for (const s of b.sentenceLines) {
+              if (seen.has(s.text)) continue;
+              seen.add(s.text);
+              const hit = out.candidates.find((c) => c.provenance.location === s.loc);
+              if (!hit || hit.text !== s.text) return false;
+            }
           }
           return true;
         },

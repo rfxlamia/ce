@@ -28838,6 +28838,18 @@ var LICENSE = /^(?:copyright|spdx-license-identifier|licensed under|all rights r
 function isDirective(content) {
   return DIRECTIVES.some((d) => content.includes(d)) || LICENSE.test(content);
 }
+var SKIPPED_COMMENT_DIRS = /* @__PURE__ */ new Set(["__mocks__", "__snapshots__", "fixtures", "__fixtures__", "dist"]);
+var SKIPPED_BASENAME_MARKERS = [".testsupport.", ".testing.", ".arbitraries."];
+function isSkippedCommentPath(path8) {
+  if (isTestFile(path8)) return true;
+  const segments = path8.split("/");
+  const base = segments[segments.length - 1] ?? "";
+  const dirs = segments.slice(0, -1);
+  return dirs.some((d) => SKIPPED_COMMENT_DIRS.has(d)) || SKIPPED_BASENAME_MARKERS.some((m) => base.includes(m));
+}
+function isWholeSentence(content) {
+  return !new RegExp("^\\p{Ll}", "u").test(content) && /[.!?。！？]["'”’)\]」』»]*$/u.test(content);
+}
 function between(line, from, to) {
   return trimmedSlice(line, from, to);
 }
@@ -29003,8 +29015,9 @@ function extractCandidates(context) {
     for (const text of splitProse(commit.message)) raw.push({ text, provenance: commit.provenance });
   }
   for (const file2 of change.files) {
+    if (isSkippedCommentPath(file2.path)) continue;
     for (const { content, line } of commentLines(file2)) {
-      if (!content || isDirective(content)) continue;
+      if (!content || isDirective(content) || !isWholeSentence(content)) continue;
       raw.push({
         text: content,
         provenance: { ...file2.provenance, location: `${file2.path}:${line}` }
