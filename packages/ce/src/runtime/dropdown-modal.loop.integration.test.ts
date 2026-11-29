@@ -190,11 +190,33 @@ function textGateway(): JevGateway {
   return new FakeJevGateway(JSON.parse(readFileSync(FIXTURE_PATH, 'utf8')) as Recording[]);
 }
 
+/** Text of a decision request. Recordings key on its hash, so the tests keep the text itself. */
+function decisionStateText(state: Jev_Request['state']): string {
+  return typeof state === 'string' ? state : state.text;
+}
+
+/**
+ * Records `request.state` of each text request, then delegates.
+ * Image requests never reach this wrapper: `GatewayTestSupport` answers those itself.
+ */
+class StateCapturingGateway implements JevGateway {
+  readonly states: string[] = [];
+
+  constructor(private readonly inner: JevGateway) {}
+
+  async ask(request: Jev_Request, options?: AskOptions): Promise<Jev_Response> {
+    this.states.push(decisionStateText(request.state));
+    return this.inner.ask(request, options);
+  }
+}
+
 interface Scenario {
   result: LoopResult;
   gateway: GatewayTestSupport;
   page: GeoPage;
   runDir: string;
+  /** Decision-request state text, one entry per text request, in order. */
+  states: string[];
 }
 
 const runDirs: string[] = [];
@@ -204,7 +226,8 @@ async function runScenario(claim: string, finalImage: FinalImageAnswer): Promise
   runDirs.push(runDir);
   const page = (await browser.newPage({ viewport: VIEWPORT })) as GeoPage & PlaywrightPage;
   await (page as unknown as { goto(url: string): Promise<unknown> }).goto(baseUrl);
-  const gateway = new GatewayTestSupport({ inner: textGateway(), finalImage });
+  const captured = new StateCapturingGateway(textGateway());
+  const gateway = new GatewayTestSupport({ inner: captured, finalImage });
   const result = await runLoop({
     page,
     gateway,
@@ -217,7 +240,7 @@ async function runScenario(claim: string, finalImage: FinalImageAnswer): Promise
     timeBudgetMs: 120_000,
     runDir,
   });
-  return { result, gateway, page, runDir };
+  return { result, gateway, page, runDir, states: captured.states };
 }
 
 afterAll(async () => {
@@ -359,6 +382,46 @@ describe('dropdown-in-modal loop: language dropdown (claim is not satisfied)', (
         expect(s.result.finalState).toBe('not_reached');
       } finally {
         await s.page.close();
+      }
+    },
+    TIMEOUT,
+  );
+});
+
+// ---------------------------------------------------------------------------------------
+// Page text in the decision state (issue #70)
+// ---------------------------------------------------------------------------------------
+
+describe('dropdown-in-modal loop: page text in the decision state', () => {
+  it(
+    'AC1: the first decision state lists the demo heading',
+    async () => {
+      const s = await runScenario(THEME_CLAIM, { stateReached: 0.93 });
+      try {
+        const lines = (s.states[0] ?? '').split('\n');
+        expect(lines).toContain('text:');
+        expect(lines).toContain('- "Demo application"');
+      } finally {
+        await s.page.close();
+      }
+    },
+    TIMEOUT,
+  );
+
+  it(
+    'AC12: two runs of the theme scenario capture the same state sequence',
+    async () => {
+      const first = await runScenario(THEME_CLAIM, { stateReached: 0.93 });
+      try {
+        const second = await runScenario(THEME_CLAIM, { stateReached: 0.93 });
+        try {
+          expect(first.states.length).toBeGreaterThan(0);
+          expect(second.states).toEqual(first.states);
+        } finally {
+          await second.page.close();
+        }
+      } finally {
+        await first.page.close();
       }
     },
     TIMEOUT,

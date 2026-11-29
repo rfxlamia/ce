@@ -12,6 +12,7 @@ import type { ChangeContext } from '../context/types.js';
 import type { RuntimeResult } from '../outcome/index.js';
 import { ConfigDefaults } from '../config/defaults.js';
 import { parseDuration } from '../config/duration.js';
+import type { EffectiveConfig } from '../config/schema.js';
 import type { CapabilityEntry, RuntimeHookInput } from '../run/types.js';
 import { changeTermsFrom } from './decide.js';
 import type { RuntimeTrace } from '../evidence/trace.js';
@@ -170,6 +171,14 @@ export interface BrowserCapabilityDeps {
     selectedClaim: SelectedClaim;
     runDir: string;
   }) => void | Promise<void>;
+  /**
+   * Builds the page-text redactor for one run. `run()` calls it once with that
+   * run's config. Without it, only fixture redaction applies.
+   */
+  makeRedactText?: (
+    config: EffectiveConfig,
+    env: Record<string, string | undefined>,
+  ) => (text: string) => string;
 }
 
 /** Default launcher. Playwright is imported lazily so no static path from `index.ts` reaches it. */
@@ -212,6 +221,7 @@ export function createBrowserCapability(deps: BrowserCapabilityDeps): Capability
       };
       const fixtures = runtime.fixtures ?? {};
       const selected = selectClaim(claims, assessment);
+      const redactText = deps.makeRedactText?.(config, deps.env);
 
       let target: TargetHandle | undefined;
       let browser: BrowserLike | undefined;
@@ -243,6 +253,7 @@ export function createBrowserCapability(deps: BrowserCapabilityDeps): Capability
         };
         if (signal !== undefined) loopInput.signal = signal;
         if (deps.clock !== undefined) loopInput.clock = deps.clock;
+        if (redactText !== undefined) loopInput.redactText = redactText;
         const launched = browser;
         if (launched.resizePng !== undefined) {
           loopInput.resizeImage = (png, maxSide, timeoutMs) => launched.resizePng!(png, maxSide, timeoutMs);

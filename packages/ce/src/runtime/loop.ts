@@ -104,6 +104,8 @@ export interface RunLoopInput {
    * an oversize final screenshot is sent as is and the gateway rejects it locally.
    */
   resizeImage?: (png: Uint8Array, maxSide: number, timeoutMs: number) => Promise<Uint8Array | undefined>;
+  /** Page-text redactor for this run. Applied after fixture redaction and before the per-block cut. */
+  redactText?: (text: string) => string;
 }
 
 /** `signal.reason` of the loop's own deadline abort; lets callers tell it from an outside abort. */
@@ -332,6 +334,8 @@ export async function runLoop(input: RunLoopInput): Promise<LoopResult> {
     url: redact(source.url),
     title: redact(source.title),
     navigation: source.navigation.map(redact),
+    // Page text stays inside the loop. Published copies, including LoopStageError.partial, carry none.
+    textBlocks: [],
     elements: source.elements.map((element) => {
       const copy = { ...element, name: redact(element.name), locator: redact(element.locator) };
       if (element.href !== undefined) copy.href = redact(element.href);
@@ -542,6 +546,8 @@ export async function runLoop(input: RunLoopInput): Promise<LoopResult> {
         history,
         targetOrigin,
         fixtureValues,
+        changeTerms,
+        ...(input.redactText !== undefined ? { redactText: input.redactText } : {}),
       });
       let response: Jev_Response | typeof STOPPED;
       try {

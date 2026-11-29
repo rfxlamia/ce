@@ -1,0 +1,139 @@
+{
+  "contract": 1,
+  "phase_key": "phase-1",
+  "phase_file": "execution-plan/index.md",
+  "recorded_at": "2026-11-29T11:06:19Z",
+  "phase_verdict": "PHASE_PASS_CLEAN",
+  "tasks": [
+    {
+      "task_id": "T1",
+      "name": "Collect visible text blocks in the observation snapshot",
+      "done_sha": "818ef0287af9a4ea42609819561270f564e92e85",
+      "verdict": "REVIEW_PASS"
+    },
+    {
+      "task_id": "T2",
+      "name": "Process text blocks into the `text:` state section",
+      "done_sha": "b3b74c29375e5cd8993667276b328638d5f6b7a6",
+      "verdict": "REVIEW_PASS"
+    },
+    {
+      "task_id": "T3",
+      "name": "Inject secret redaction per run and keep page text inside the loop",
+      "done_sha": "aee85b7c44b5c0b897cef4dff6b0acf1d07fa941",
+      "verdict": "REVIEW_PASS"
+    },
+    {
+      "task_id": "T4",
+      "name": "Regenerate recordings, prove determinism and the image guard, record ADR 0003",
+      "done_sha": "330ad154e77fbb93fad65ff9af22740bd891858c",
+      "verdict": "REVIEW_PASS"
+    }
+  ],
+  "verification": [
+    {
+      "check": "T3 mechanical gate: vitest --project unit + npm run typecheck",
+      "result": "PASS",
+      "evidence": "1792/1792 unit tests, typecheck exit 0 at aee85b7"
+    },
+    {
+      "check": "T4 mechanical gate: 5 affected files + unit project + typecheck",
+      "result": "PASS",
+      "evidence": "36/36 affected, 1793/1793 unit, typecheck exit 0 at 330ad15"
+    },
+    {
+      "check": "make check (T4 implementer)",
+      "result": "PASS",
+      "evidence": "2nd attempt green: continuous-evidence 1840 tests, @ce/site 64, ce-action 338, SMOKE OK; 1st attempt hit pre-existing token-leak.test.ts timeout under load"
+    },
+    {
+      "check": "Phase-level pass (opus, read-only)",
+      "result": "PASS",
+      "evidence": "reviews/phase-pass-phase-1.json PHASE_PASS_CLEAN; 14 related test files, 100 tests incl. integration"
+    },
+    {
+      "check": "AC12 / AC18 mutation checks",
+      "result": "PASS",
+      "evidence": "T4 report: Date.now() mutation -> FakeRecordingMissingError; skipped image override -> 'reached'; both restored green"
+    }
+  ],
+  "obstacles": [
+    {
+      "summary": "T2 cap measured block length before the per-block cut, because the plan's packet example contradicted spec AC7",
+      "resolution": "Fix round 1 capped on post-cut lengths; plan example corrected",
+      "evidence": [
+        "reviews/T2-review.json",
+        "b3b74c29375e5cd8993667276b328638d5f6b7a6",
+        "e2806f0"
+      ]
+    },
+    {
+      "summary": "T3 layering scanner missed value imports in multi-line imports with leading 'type' members",
+      "resolution": "Fix round 1 rewrote scanner to match whole import statements; re-audit passed",
+      "evidence": [
+        "reviews/T3-review.json",
+        "aee85b7c44b5c0b897cef4dff6b0acf1d07fa941"
+      ]
+    },
+    {
+      "summary": "make check first attempt failed on pre-existing action/src/publish/token-leak.test.ts timeout under load",
+      "resolution": "Re-run green; unrelated to #70",
+      "evidence": [
+        "T4 implementer report",
+        "reviews/T4-review.json"
+      ]
+    }
+  ],
+  "decisions": [
+    {
+      "kind": "user",
+      "decision": "Option 1: visible page text (Option A, single snapshot)",
+      "rationale": "chosen during pocket-grinding",
+      "source": "user answer in grinding; spec Design section"
+    },
+    {
+      "kind": "user",
+      "decision": "Implementers on grok-4.7, per-task auditors sonnet",
+      "rationale": "save Claude usage",
+      "source": "pocket-development invocation args"
+    },
+    {
+      "kind": "implementation",
+      "decision": "AC1 amended to assert 'Demo application' from examples/demo-app/index.html:121",
+      "rationale": "demo app has no 'Report generated.' text",
+      "source": "execution-plan.md Spec amendment"
+    },
+    {
+      "kind": "implementation",
+      "decision": "Observation.textBlocks optional; observe() normalizes legacy bare array",
+      "rationale": "avoid breaking many literals and fakes",
+      "source": "execution-plan.md type decision"
+    }
+  ],
+  "recommendations": [
+    {
+      "suggestion": "Follow-up issue: text-only changes record '-> unchanged' and take no step screenshot (domDigest element-only)",
+      "evidence": "spec Known limits; ADR 0003"
+    },
+    {
+      "suggestion": "Add one end-to-end test putting config pattern ORD-\\d{6} into request.state (AC14)",
+      "evidence": "phase-pass Minor 1"
+    },
+    {
+      "suggestion": "Unify redaction markers ([redacted] vs [REDACTED]) in the text: section",
+      "evidence": "phase-pass Minor 2"
+    },
+    {
+      "suggestion": "Direct test that run.json is unchanged and that page text reached a decision state before being cleared (AC21)",
+      "evidence": "phase-pass Minor 3"
+    },
+    {
+      "suggestion": "Skip the text collector in settle() polls or note the cost in ADR 0003",
+      "evidence": "phase-pass Minor 4"
+    },
+    {
+      "suggestion": "Layering scanner: also catch require(); visibility on hidden inline spans inside visible owners",
+      "evidence": "T3/T1 review Minors"
+    }
+  ]
+}

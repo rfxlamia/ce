@@ -222,6 +222,46 @@ function toRelativePath(url: string): string {
   return stripped === '' || /^[?#]/.test(stripped) ? `/${stripped}` : stripped;
 }
 
+/** Cumulative cap on page-text blocks. A block that would pass it is dropped with every block after it. */
+const TEXT_TOTAL_LIMIT = 2000;
+
+/**
+ * Page-text blocks for the `text:` section: redact, cut, dedup, rank, then cap.
+ * The cap counts the lengths of the blocks as they appear in the state.
+ */
+export function selectTextBlocks(input: {
+  blocks: readonly string[];
+  changeTerms: ReadonlySet<string>;
+  fixtureValues: readonly string[];
+  redactText?: (text: string) => string;
+}): string[] {
+  const redactFixtures = createRedactor(input.fixtureValues);
+  const seen = new Set<string>();
+  const prepared: { text: string; index: number }[] = [];
+  let index = 0;
+  for (const block of input.blocks) {
+    const at = index;
+    index += 1;
+    const redacted = input.redactText ? input.redactText(redactFixtures(block)) : redactFixtures(block);
+    const text = sanitizeText(redacted, { maxLength: PATH_TEXT_LIMIT, fixtureValues: [] });
+    if (seen.has(text)) continue;
+    seen.add(text);
+    prepared.push({ text, index: at });
+  }
+  // Stable on ties: equal proximity keeps document order.
+  prepared.sort(
+    (a, b) => proximityScore(b.text, input.changeTerms) - proximityScore(a.text, input.changeTerms) || a.index - b.index,
+  );
+  const selected: string[] = [];
+  let used = 0;
+  for (const item of prepared) {
+    if (used + item.text.length > TEXT_TOTAL_LIMIT) break;
+    selected.push(item.text);
+    used += item.text.length;
+  }
+  return selected;
+}
+
 /**
  * Pure state text of the decision request. Nothing in it varies between runs of the same
  * scenario: the page is a path (never scheme, host or port) and the history is a fixed format.
@@ -230,9 +270,14 @@ export function buildStateText(input: {
   claim: string;
   path: string;
   title: string;
+  text: readonly string[];
   history: readonly StepHistoryEntry[];
 }): string {
-  const lines = [`claim: ${input.claim}`, `page: ${input.path}`, `title: ${input.title}`, 'history:'];
+  const lines = [`claim: ${input.claim}`, `page: ${input.path}`, `title: ${input.title}`, 'text:'];
+  for (const block of input.text) {
+    lines.push(`- "${block}"`);
+  }
+  lines.push('history:');
   for (const entry of input.history) {
     lines.push(`step ${entry.step}: ${entry.kind} ${entry.description} -> ${entry.result}`);
   }
@@ -251,12 +296,21 @@ export function buildDecisionRequest(input: {
   targetOrigin: string;
   /** Redactor input only; never embedded in the text. */
   fixtureValues: readonly string[];
+  changeTerms: ReadonlySet<string>;
+  /** Applied after the fixture Redactor and before the per-block cut. */
+  redactText?: (text: string) => string;
 }): Jev_Request {
   const redact = createRedactor(input.fixtureValues);
   const state = buildStateText({
     claim: redact(input.claim.replace(/[\s\p{Cc}]+/gu, ' ').trim()),
     path: redact(toRelativePath(input.observation.url)),
     title: redact(input.observation.title),
+    text: selectTextBlocks({
+      blocks: input.observation.textBlocks ?? [],
+      changeTerms: input.changeTerms,
+      fixtureValues: input.fixtureValues,
+      redactText: input.redactText,
+    }),
     history: input.history.map((entry) => ({ ...entry, description: redact(entry.description) })),
   });
   return {

@@ -38,7 +38,8 @@ const snapshots: ActionableElementSnapshot[] = [
   { tag: 'button', role: 'button', name: 'Alpha', visible: true, enabled: true, cssPath: 'html > body > button:nth-of-type(1)', id: 'alpha' },
 ];
 
-function fakePage(finalPng?: Uint8Array): PlaywrightPage {
+function fakePage(finalPng?: Uint8Array, options: { texts?: readonly string[] } = {}): PlaywrightPage {
+  const texts = options.texts ?? [];
   const locator = {
     count: async () => 1,
     click: async () => undefined,
@@ -53,7 +54,12 @@ function fakePage(finalPng?: Uint8Array): PlaywrightPage {
     title: async () => 'Fake',
     locator: () => locator,
     goto: async () => undefined,
-    evaluate: async () => snapshots,
+    evaluate: async (script: unknown) => {
+      // Screenshot masking asks for CSS paths of nodes that contain a fixture value.
+      // The snapshot script is the one that carries page text.
+      if (typeof script === 'string' && script.includes('values.some')) return [];
+      return { elements: snapshots, texts: [...texts] };
+    },
     screenshot: async (opts?: { path?: string }) => {
       const isFinal = (opts?.path ?? '').endsWith('-final.png');
       const bytes = isFinal && finalPng !== undefined ? finalPng : new Uint8Array([137, 80, 78, 71]);
@@ -97,6 +103,19 @@ function fakeTarget() {
     },
   };
   return handle as unknown as TargetHandle & { stopped: number };
+}
+
+/** Records `request.state` of text requests, then delegates to the scripted gateway. */
+function stateCapturingGateway(answer: 'done' | 'click' | 'throw' = 'done'): JevGateway & { states: string[] } {
+  const inner = scriptedGateway(answer);
+  const states: string[] = [];
+  return {
+    states,
+    async ask(request, options) {
+      if (typeof request.state === 'string') states.push(request.state);
+      return inner.ask(request, options);
+    },
+  };
 }
 
 /** Scripted text gateway: always answers option 0 for `next_action` or the given terminal answer. */
@@ -297,6 +316,57 @@ describe('createBrowserCapability', () => {
     expect(seen.length).toBeGreaterThan(0);
     expect(seen.some((s) => s.includes('second claim text'))).toBe(true);
     expect(seen.some((s) => s.includes('first claim text'))).toBe(false);
+  });
+
+  it('calls makeRedactText once per run and puts its output in the decision state', async () => {
+    const makeRedactText = vi.fn(
+      (_config: EffectiveConfig, _env: Record<string, string | undefined>) => (text: string) =>
+        text.replace('SECRET', '[redacted]'),
+    );
+    const gateway = stateCapturingGateway('done');
+    await createBrowserCapability({
+      cwd: runDir,
+      env: {},
+      openTarget,
+      launchBrowser: async () => ({
+        newPage: async () => fakePage(undefined, { texts: ['Value SECRET here.'] }),
+        close: async () => undefined,
+      }),
+      makeRedactText,
+    }).run(input({ gateway }));
+
+    expect(makeRedactText).toHaveBeenCalledTimes(1);
+    expect(makeRedactText.mock.calls[0]![0]).toBe(config);
+    expect(gateway.states.length).toBeGreaterThan(0);
+    for (const state of gateway.states) {
+      expect(state).toContain('- "Value [redacted] here."');
+      expect(state).not.toContain('SECRET');
+    }
+  });
+
+  it('with no factory, redacts only fixture values and the run still resolves', async () => {
+    const gateway = stateCapturingGateway('done');
+    const runConfig = {
+      target: { url: BASE_URL },
+      runtime: { fixtures: { pw: 'hunter2' } },
+    } as EffectiveConfig;
+    const result = await createBrowserCapability({
+      cwd: runDir,
+      env: {},
+      openTarget,
+      launchBrowser: async () => ({
+        newPage: async () => fakePage(undefined, { texts: ['Value SECRET hunter2.'] }),
+        close: async () => undefined,
+      }),
+    }).run(input({ gateway, config: runConfig }));
+
+    expect(result.finalState).toBe('reached');
+    expect(gateway.states.length).toBeGreaterThan(0);
+    for (const state of gateway.states) {
+      expect(state).toContain('SECRET');
+      expect(state).toContain('[redacted]');
+      expect(state).not.toContain('hunter2');
+    }
   });
 });
 

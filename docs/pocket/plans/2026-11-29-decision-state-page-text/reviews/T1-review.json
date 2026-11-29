@@ -1,0 +1,59 @@
+{
+  "task_id": "T1",
+  "task_name": "Collect visible text blocks in the observation snapshot",
+  "cycle": 1,
+  "timestamp": "2026-11-29T00:00:00Z",
+  "reviewer_mode": "subagent",
+  "reviewer_config": "standard",
+  "stage_1": {
+    "status": "PASS",
+    "issues": [],
+    "concerns_addressed": [
+      "Implementer concern 'Opt one' already absent because a closed option fails isVisible: accepted. The skip list still contains select and option (observe.ts SKIP_TAGS), so the rule holds independent of visibility; the textarea and input cases supply the honest RED for AC4. Verified: no .value read anywhere (only nodeValue); element collection loop is outside the text try/catch; computeDomDigest unchanged; catalog/decide/loop/evidence untouched; textBlocks is optional; 2000-node cap and per-element caches present; contents skipped as owner (ownerOf) so visibility is never tested on it; br appends a space; AC5 compares against raw collapsed snap.name in-page before any sanitize/cut/escape; AC2, AC3, AC4, AC5, AC9 order, AC16, AC19, AC20 each have a real-Chromium test, and the legacy-array case is asserted in the property test."
+    ]
+  },
+  "stage_2": {
+    "status": "PASS",
+    "strengths": [
+      "Each rule landed in its own commit/cycle, test first, matching the packet",
+      "Collector try/catch is narrow; element collection is unaffected by collector failure and AC16 proves it",
+      "Ancestor-chain caches (aria-hidden, skip) are populated for the whole chain, keeping the walk near-linear",
+      "normalizePageSnapshot tolerates legacy arrays and malformed shapes defensively",
+      "Scope respected: only the three listed files changed"
+    ],
+    "issues": [
+      {
+        "severity": "Minor",
+        "description": "Visibility is judged on the owner only. A visibility:hidden or aria-hidden-free hidden inline span (display inline) inside a visible block is attributed to the visible owner, so its text can leak into the block. Matches the packet's owner design, but worth recording as a known limit.",
+        "location": "packages/ce/src/runtime/observe.ts:306-313"
+      },
+      {
+        "severity": "Minor",
+        "description": "Packet says the walker uses SHOW_TEXT; code uses SHOW_ELEMENT|SHOW_TEXT so that br can be seen. Necessary and harmless, but element nodes are not counted by the 2000 cap, so a page of many empty elements is walked fully. Cap itself and the per-element cache are not covered by any test (not required by the listed ACs).",
+        "location": "packages/ce/src/runtime/observe.ts:324"
+      },
+      {
+        "severity": "Minor",
+        "description": "Refactor heuristics, judged sensibly: observe.ts is 529 lines (406 before, already above ~300; +123). The growth sits inside the SNAPSHOT_SCRIPT string, which cannot be split without extracting the script to its own module; collectTexts is about 30 lines and no function exceeds 50 lines. Memoisation shape repeats four times (displayOf, visibleOf, and the near-identical inAriaHidden and inSkipped chain walkers), similar but not identical logic. Suggest a follow-up extraction of the script and a shared chain-memo helper; not blocking.",
+        "location": "packages/ce/src/runtime/observe.ts:251-343"
+      },
+      {
+        "severity": "Minor",
+        "description": "The AC9 mutation check and AC4 RED rationale are not evidenced in the diff (commit messages only). The 'Opt one' claim is accurate as a defense-in-depth statement, but the select/option skip is not independently exercised by a failing case.",
+        "location": "packages/ce/src/runtime/observe.text.integration.test.ts:60-69"
+      }
+    ],
+    "assessment": "Approved"
+  },
+  "overall": "REVIEW_PASS",
+  "fix_instructions": "",
+  "loop_info": {
+    "recovery_window": 1,
+    "current_cycle": 1,
+    "max_cycles": 2,
+    "cycles_remaining": 2,
+    "strategies": [],
+    "prior_windows": []
+  },
+  "reviewed_sha": "818ef0287af9a4ea42609819561270f564e92e85"
+}

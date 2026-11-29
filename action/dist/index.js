@@ -99379,6 +99379,101 @@ var SNAPSHOT_SCRIPT = String.raw`(() => {
     return parts.join(' > ');
   };
   const count = (selector) => { try { return doc.querySelectorAll(selector).length; } catch (e) { return 0; } };
+  const MAX_TEXT_NODES = 2000;
+  const displayCache = new Map();
+  const visibleCache = new Map();
+  const ariaHiddenCache = new Map();
+  const skipCache = new Map();
+  const SKIP_TAGS = new Set(['input', 'textarea', 'select', 'option', 'script', 'style', 'noscript', 'template']);
+  const displayOf = (el) => {
+    let display = displayCache.get(el);
+    if (display === undefined) {
+      display = getComputedStyle(el).display;
+      displayCache.set(el, display);
+    }
+    return display;
+  };
+  const visibleOf = (el) => {
+    let visible = visibleCache.get(el);
+    if (visible === undefined) {
+      visible = isVisible(el);
+      visibleCache.set(el, visible);
+    }
+    return visible;
+  };
+  const inAriaHidden = (el) => {
+    if (!el) return false;
+    const cached = ariaHiddenCache.get(el);
+    if (cached !== undefined) return cached;
+    const chain = [];
+    let hidden = false;
+    for (let node = el; node; node = node.parentElement) {
+      const known = ariaHiddenCache.get(node);
+      if (known !== undefined) { hidden = known; break; }
+      chain.push(node);
+      if (node.getAttribute('aria-hidden') === 'true') { hidden = true; break; }
+    }
+    for (const node of chain) ariaHiddenCache.set(node, hidden);
+    return hidden;
+  };
+  const inSkipped = (el) => {
+    if (!el) return false;
+    const cached = skipCache.get(el);
+    if (cached !== undefined) return cached;
+    const chain = [];
+    let skipped = false;
+    for (let node = el; node; node = node.parentElement) {
+      const known = skipCache.get(node);
+      if (known !== undefined) { skipped = known; break; }
+      chain.push(node);
+      if (SKIP_TAGS.has(node.tagName.toLowerCase())) { skipped = true; break; }
+    }
+    for (const node of chain) skipCache.set(node, skipped);
+    return skipped;
+  };
+  const ownerOf = (el) => {
+    while (el && el !== doc.documentElement) {
+      const display = displayOf(el);
+      if (display !== 'inline' && display !== 'contents') return el;
+      el = el.parentElement;
+    }
+    return null;
+  };
+  const collectTexts = () => {
+    const body = doc.body;
+    if (!body) return [];
+    const walker = doc.createTreeWalker(body, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+    const owners = [];
+    const parts = new Map();
+    const append = (el, chunk) => {
+      if (!el || inAriaHidden(el) || inSkipped(el)) return;
+      const owner = ownerOf(el);
+      if (!owner || !visibleOf(owner)) return;
+      // An inline element inside a visible owner can still be hidden (visibility:hidden).
+      if (el !== owner && !visibleOf(el)) return;
+      const previous = parts.get(owner);
+      if (previous === undefined) owners.push(owner);
+      parts.set(owner, (previous || '') + chunk);
+    };
+    let seen = 0;
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (node.nodeType === 3) {
+        seen += 1;
+        if (seen > MAX_TEXT_NODES) break;
+        append(node.parentElement, node.nodeValue || '');
+      } else if (node.tagName === 'BR') {
+        append(node.parentElement, ' ');
+      }
+    }
+    const names = new Set();
+    for (const snap of out) if (snap.name) names.add(snap.name);
+    const texts = [];
+    for (const owner of owners) {
+      const text = collapse(parts.get(owner));
+      if (text && !names.has(text)) texts.push(text);
+    }
+    return texts;
+  };
   const out = [];
   for (const el of Array.from(doc.querySelectorAll('*'))) {
     const role = roleOf(el);
@@ -99400,7 +99495,13 @@ var SNAPSHOT_SCRIPT = String.raw`(() => {
     if (tag === 'a' && el.hasAttribute('href')) snap.href = el.href;
     out.push(snap);
   }
-  return out;
+  let texts = [];
+  try {
+    texts = collectTexts();
+  } catch (e) {
+    texts = [];
+  }
+  return { elements: out, texts };
 })()`;
 
 // packages/ce/src/runtime/capture.ts

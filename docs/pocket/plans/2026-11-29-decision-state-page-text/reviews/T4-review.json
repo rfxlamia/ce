@@ -1,0 +1,61 @@
+{
+  "task_id": "T4",
+  "task_name": "Regenerate recordings, prove determinism and the image guard, record ADR 0003",
+  "cycle": 1,
+  "timestamp": "2026-11-29T14:00:00Z",
+  "reviewer_mode": "subagent",
+  "reviewer_config": "batch-parallel",
+  "stage_1": {
+    "status": "PASS",
+    "issues": [],
+    "concerns_addressed": [
+      "AC1 asserts lines contain 'text:' and '- \"Demo application\"' in the first captured state (examples/demo-app/index.html:121 has the h1).",
+      "AC12 runs runScenario twice with fresh page, gateway and capture array; asserts non-empty and toEqual on state sequences.",
+      "AC18 asserts stateReachedDom 0.8, stateReached 0.1, finalState not_reached with page texts repeating claim words.",
+      "Only runtime-dropdown-modal.recordings.json regenerated (state hashes only); jev/fixtures/recordings.json untouched. Recording uses the in-test scripted decider (RecordingGateway, CE_RECORD_FIXTURES=1), no network.",
+      "StateCapturingGateway only pushes request.state text then delegates; behavior unchanged.",
+      "action/dist: re-running build:action at head yields no diff; changes are limited to #70 source (text collection, selectTextBlocks, makeRedactText, normalizePageSnapshot)."
+    ]
+  },
+  "stage_2": {
+    "status": "PASS",
+    "strengths": [
+      "ADR numbers match code: PATH_TEXT_LIMIT 200 vs default 80, TEXT_TOTAL_LIMIT 2000, MAX_TEXT_NODES 2000, per-element display cache, text: between title: and history:, redactObservation clears textBlocks (loop.ts:338), domDigest element-only.",
+      "ADR records the AC1 amendment, Req 3.9/1.9 divergences, Req 1.8 unaffected, and all known limits."
+    ],
+    "issues": [
+      {
+        "severity": "Minor",
+        "description": "ADR says 'A follow-up is proposed' for text-only reveals but names no issue number; add a link or create the issue so the follow-up is traceable.",
+        "location": "docs/decisions/0003-page-text-in-decision-state.md (Consequences, first bullet)"
+      },
+      {
+        "severity": "Minor",
+        "description": "ADR 'at most 2000 characters' counts block lengths after sanitize, not the quoted/escaped state lines; wording could say 'before quoting'. Also MAX_TEXT_NODES counts whitespace-only text nodes, so the 2000-node cap can be reached sooner than 'text nodes' suggests.",
+        "location": "docs/decisions/0003-page-text-in-decision-state.md (Cost); packages/ce/src/runtime/decide.ts:226; observe.ts:329"
+      },
+      {
+        "severity": "Minor",
+        "description": "AC12 proves determinism for the demo app only (scripted recordings replay); the run does not assert the two state sequences contain the text section, only equality and non-empty. Acceptable because AC1 covers content.",
+        "location": "packages/ce/src/runtime/dropdown-modal.loop.integration.test.ts"
+      },
+      {
+        "severity": "Minor",
+        "description": "Prior-environment note: make check first attempt timed out in action/src/publish/token-leak.test.ts under load (pre-existing, unrelated).",
+        "location": "action/src/publish/token-leak.test.ts"
+      }
+    ],
+    "assessment": "Approved"
+  },
+  "overall": "REVIEW_PASS",
+  "fix_instructions": "",
+  "loop_info": {
+    "recovery_window": 1,
+    "current_cycle": 1,
+    "max_cycles": 2,
+    "cycles_remaining": 2,
+    "strategies": [],
+    "prior_windows": []
+  },
+  "reviewed_sha": "330ad154e77fbb93fad65ff9af22740bd891858c"
+}
