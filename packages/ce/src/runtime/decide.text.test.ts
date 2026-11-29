@@ -85,4 +85,14 @@ describe('decision state page text', () => {
       }),
     ).toEqual(['B.', 'A.']);
   });
+
+  it('AC9 rank keeps non-ASCII blocks in document order', () => {
+    expect(
+      selectTextBlocks({
+        blocks: ['第一', '第二'],
+        changeTerms: new Set(['report']),
+        fixtureValues: [],
+      }),
+    ).toEqual(['第一', '第二']);
+  });
 });
