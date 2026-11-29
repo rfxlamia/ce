@@ -362,7 +362,13 @@ const SNAPSHOT_SCRIPT = String.raw`(() => {
     if (tag === 'a' && el.hasAttribute('href')) snap.href = el.href;
     out.push(snap);
   }
-  return { elements: out, texts: collectTexts() };
+  let texts = [];
+  try {
+    texts = collectTexts();
+  } catch (e) {
+    texts = [];
+  }
+  return { elements: out, texts };
 })()`;
 
 function escapeSelectorValue(value: string): string {

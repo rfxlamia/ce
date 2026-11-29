@@ -9,6 +9,7 @@ import type { PlaywrightPage } from './playwright-types.js';
 interface TestPage {
   setContent(html: string): Promise<void>;
   close(): Promise<void>;
+  evaluate(fn: () => void): Promise<void>;
 }
 
 function documentHtml(body: string): string {
@@ -97,5 +98,29 @@ describe('observe text blocks', () => {
   it('AC9 order: CJK paragraphs stay in document order', async () => {
     const observation = await observeBody('<p>第一</p><p>第二</p><p>第三</p>');
     expect(observation.textBlocks).toEqual(['第一', '第二', '第三']);
+  }, 60000);
+
+  it('AC16: collector failure leaves elements intact', async () => {
+    const page = (await browser.newPage({ viewport: { width: 800, height: 600 } })) as TestPage;
+    try {
+      await page.setContent(documentHtml('<button>Go</button><p>Hello.</p>'));
+      const options = {
+        page: page as unknown as PlaywrightPage,
+        step: 0,
+        targetOrigin: 'http://localhost:3000',
+        fixtureKeys: [],
+      };
+      const first = await observe(options);
+      await page.evaluate(() => {
+        document.createTreeWalker = () => {
+          throw new Error('x');
+        };
+      });
+      const second = await observe(options);
+      expect(second.textBlocks).toEqual([]);
+      expect(second.elements).toEqual(first.elements);
+    } finally {
+      await page.close();
+    }
   }, 60000);
 });
