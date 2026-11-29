@@ -106,4 +106,24 @@ describe('decision state page text', () => {
     expect(selected[0]).toContain('[redacted]');
     expect(selected[0]).not.toContain('hunter2');
   });
+
+  it('AC15 redacts a secret before the per-block cut', () => {
+    const token = '0123456789abcdefghij0123456789ABCDEFGHIJ';
+    const marker = '[redacted]';
+    const block = `${'a'.repeat(189)}${token}${'b'.repeat(71)}`;
+    const selected = selectTextBlocks({
+      blocks: [block],
+      changeTerms: new Set(),
+      fixtureValues: [],
+      redactText: (text) => text.replaceAll(token, marker),
+    });
+    const value = selected[0] ?? '';
+    expect(value).not.toContain(token);
+    expect(value).not.toContain(token.slice(0, 10));
+    const head = value.endsWith('…') ? value.slice(0, -1) : '';
+    const cutMarker = Array.from({ length: marker.length - 1 }, (_, n) => marker.slice(0, n + 1)).some((prefix) =>
+      head.endsWith(prefix),
+    );
+    expect(value.includes(marker) || cutMarker).toBe(true);
+  });
 });

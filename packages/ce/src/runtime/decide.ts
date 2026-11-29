@@ -241,7 +241,7 @@ export function selectTextBlocks(input: {
   for (const block of input.blocks) {
     const at = index;
     index += 1;
-    const redacted = redactFixtures(block);
+    const redacted = input.redactText ? input.redactText(redactFixtures(block)) : redactFixtures(block);
     const text = sanitizeText(redacted, { maxLength: PATH_TEXT_LIMIT, fixtureValues: [] });
     if (seen.has(text)) continue;
     seen.add(text);
