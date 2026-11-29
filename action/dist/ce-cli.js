@@ -27351,29 +27351,45 @@ var DECLARED_CLAIMS_LOCATION = "description#claims";
 function isDeclaredCandidate(c) {
   return c.provenance.provider === "cli" || c.provenance.provider === "github" && c.provenance.location === DECLARED_CLAIMS_LOCATION;
 }
-function trimmedSlice(text, start, end) {
+function isCommentCandidate(p) {
+  return p.provider === "git" && /^.+:\d+(?:-\d+)?$/.test(p.location ?? "");
+}
+function commentLocation(path8, a, b) {
+  return a === b ? `${path8}:${a}` : `${path8}:${a}-${b}`;
+}
+function trimmedRange(text, start, end) {
   let s = start;
   let e = end;
   while (s < e && /\s/.test(text[s])) s++;
   while (e > s && /\s/.test(text[e - 1])) e--;
-  return text.slice(s, e);
+  if (s >= e) return void 0;
+  return { start: s, end: e };
+}
+function trimmedSlice(text, start, end) {
+  const range2 = trimmedRange(text, start, end);
+  return range2 ? text.slice(range2.start, range2.end) : "";
 }
 var LIST_MARKER = /^(\s*)(?:[-*+]|\d+\.)\s+/;
 var HEADING = /^(#{1,6})(?:\s|$)/;
 var CLAIMS_HEADING = /^#{1,4}[ \t]+claims?[ \t]*:?(?:[ \t]+#+)?[ \t]*$/i;
 var UNCHECKED_TASK = /^\[ \](?:\s|$)/;
-function splitSentences(text, start, end, out) {
+function sentenceRanges(text, start, end) {
+  const out = [];
   let pos = start;
   for (let i = start; i < end; i++) {
     const c = text[i];
     if ((c === "." || c === "!" || c === "?") && (i + 1 >= end || /\s/.test(text[i + 1]))) {
-      const piece = trimmedSlice(text, pos, i + 1);
-      if (piece) out.push(piece);
+      const range2 = trimmedRange(text, pos, i + 1);
+      if (range2) out.push(range2);
       pos = i + 1;
     }
   }
-  const rest2 = trimmedSlice(text, pos, end);
+  const rest2 = trimmedRange(text, pos, end);
   if (rest2) out.push(rest2);
+  return out;
+}
+function splitSentences(text, start, end, out) {
+  for (const range2 of sentenceRanges(text, start, end)) out.push(text.slice(range2.start, range2.end));
 }
 function splitProseTagged(text) {
   const out = [];
@@ -27491,6 +27507,10 @@ var LICENSE = /^(?:copyright|spdx-license-identifier|licensed under|all rights r
 function isDirective(content) {
   return DIRECTIVES.some((d) => content.includes(d)) || LICENSE.test(content);
 }
+var ISSUE_REF_ONLY = /^(?:refs?|references?|closes?|closed|fix(?:es|ed)?|resolves?|resolved|see|related(?:\s+to)?|part\s+of)\s*:?\s*(?:[\w.-]+\/[\w.-]+)?#\d+(?:\s*(?:,|and)?\s*(?:[\w.-]+\/[\w.-]+)?#\d+)*\s*\.?$/i;
+function isNonClaimText(text) {
+  return !new RegExp("\\p{L}", "u").test(text) || ISSUE_REF_ONLY.test(text);
+}
 var SKIPPED_COMMENT_DIRS = /* @__PURE__ */ new Set(["__mocks__", "__snapshots__", "fixtures", "__fixtures__", "dist"]);
 var SKIPPED_BASENAME_MARKERS = [".testsupport.", ".testing.", ".arbitraries."];
 function isSkippedCommentPath(path8) {
@@ -27589,13 +27609,29 @@ function commentLines(file2) {
   let inHunk = false;
   let newLine = 0;
   let st = { block: false, doc: false, docPending: [] };
+  let group = 0;
+  let lineRun = null;
+  const bump = () => {
+    group += 1;
+    lineRun = null;
+    return group;
+  };
+  const ensureRun = (kind) => {
+    if (lineRun !== kind) {
+      group += 1;
+      lineRun = kind;
+    }
+    return group;
+  };
   const endHunk = () => {
     st = { block: false, doc: false, docPending: [] };
+    lineRun = null;
   };
   for (const raw of lines) {
     const hh = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(raw);
     if (hh) {
       endHunk();
+      bump();
       inHunk = true;
       newLine = Number(hh[1]);
       continue;
@@ -27611,12 +27647,13 @@ function commentLines(file2) {
       continue;
     }
     if (syntax === "py") {
-      const t = body.trim();
+      const t2 = body.trim();
       if (st.doc) {
+        lineRun = null;
         const close = body.indexOf('"""');
         if (close >= 0) {
           st.docPending.push({ content: between(body, 0, close), line: lineNo });
-          for (const p of st.docPending) out.push(withShebangMark(p, lineNo));
+          for (const p of st.docPending) out.push({ ...withShebangMark(p, lineNo), group });
           st.doc = false;
           st.docPending = [];
         } else {
@@ -27624,11 +27661,12 @@ function commentLines(file2) {
         }
         continue;
       }
-      if (t.startsWith('"""')) {
+      if (t2.startsWith('"""')) {
         const from = body.indexOf('"""') + 3;
         const close = body.indexOf('"""', from);
+        const g2 = bump();
         if (close >= 0) {
-          out.push({ content: between(body, from, close), line: lineNo });
+          out.push({ content: between(body, from, close), line: lineNo, group: g2 });
         } else {
           st.doc = true;
           st.docPending = [{ content: between(body, from, body.length), line: lineNo }];
@@ -27636,15 +27674,92 @@ function commentLines(file2) {
         continue;
       }
     }
+    const t = body.trim();
+    let thisGroup = group;
+    if (st.block) {
+      lineRun = null;
+      thisGroup = group;
+    } else if (syntax === "c" && t.startsWith("//")) {
+      thisGroup = ensureRun("slash");
+    } else if (syntax === "c" && t.startsWith("/*")) {
+      thisGroup = bump();
+    } else if ((syntax === "hash" || syntax === "py") && t.startsWith("#")) {
+      thisGroup = ensureRun("hash");
+    } else if (syntax === "dash" && t.startsWith("--")) {
+      thisGroup = ensureRun("dash");
+    } else if (syntax === "html" && t.startsWith("<!--")) {
+      thisGroup = bump();
+    } else {
+      lineRun = null;
+    }
     const content = commentContent(syntax, body, st);
-    if (content === void 0) continue;
+    if (content === void 0) {
+      lineRun = null;
+      continue;
+    }
     if (lineNo === 1 && body.trim().startsWith("#!")) continue;
-    out.push({ content, line: lineNo });
+    out.push({ content, line: lineNo, group: thisGroup });
   }
   return out;
 }
 function withShebangMark(p, _last) {
   return p;
+}
+function hasTerminalPunctuation(content) {
+  return /[.!?。！？]["'”’)\]」』»]*$/u.test(content);
+}
+function startsNewItem(content) {
+  return LIST_MARKER.test(content) || content.startsWith("@");
+}
+function canJoinCommentLines(prev, next) {
+  if (prev.group !== next.group || next.line !== prev.line + 1) return false;
+  if (!hasTerminalPunctuation(prev.content) && !new RegExp("^\\p{Ll}", "u").test(next.content)) return false;
+  if (startsNewItem(next.content)) return false;
+  return true;
+}
+function commentParagraphs(lines) {
+  const paras = [];
+  let cur = [];
+  const flush = () => {
+    if (cur.length > 0) paras.push(cur);
+    cur = [];
+  };
+  for (const line of lines) {
+    if (!line.content || isDirective(line.content)) {
+      flush();
+      continue;
+    }
+    const prev = cur[cur.length - 1];
+    if (prev !== void 0 && canJoinCommentLines(prev, line)) cur.push(line);
+    else {
+      flush();
+      cur.push(line);
+    }
+  }
+  flush();
+  return paras;
+}
+function sentencesFromParagraph(path8, fileProv, lines) {
+  let text = "";
+  const lineAt = [];
+  for (let i = 0; i < lines.length; i++) {
+    if (i > 0) {
+      text += " ";
+      lineAt.push(lines[i - 1].line);
+    }
+    const line = lines[i];
+    text += line.content;
+    for (let k = 0; k < line.content.length; k++) lineAt.push(line.line);
+  }
+  const out = [];
+  for (const range2 of sentenceRanges(text, 0, text.length)) {
+    const sentence = text.slice(range2.start, range2.end);
+    if (!isWholeSentence(sentence)) continue;
+    const a = lineAt[range2.start];
+    const b = lineAt[range2.end - 1];
+    out.push({ text: sentence, provenance: { ...fileProv, location: commentLocation(path8, a, b) } });
+  }
+  return out;
 }
 function fieldProvenance(context, location) {
   return context.change.provenance.find((p) => p.location === location) ?? { provider: "github", location };
@@ -27652,9 +27767,13 @@ function fieldProvenance(context, location) {
 function extractCandidates(context) {
   const raw = [];
   const { change } = context;
+  const push = (text, provenance, declared = false) => {
+    if (!declared && isNonClaimText(text)) return;
+    raw.push({ text, provenance });
+  };
   for (const claim2 of change.claims) {
     const text = claim2.text.trim();
-    if (text) raw.push({ text, provenance: claim2.provenance });
+    if (text) push(text, claim2.provenance, true);
   }
   let descProv;
   let tagged = [];
@@ -27663,30 +27782,28 @@ function extractCandidates(context) {
     tagged = splitProseTagged(change.description);
     for (const piece of tagged) {
       if (!piece.declared) continue;
-      raw.push({ text: piece.text, provenance: { ...descProv, location: DECLARED_CLAIMS_LOCATION } });
+      push(piece.text, { ...descProv, location: DECLARED_CLAIMS_LOCATION }, true);
     }
   }
   if (change.title) {
     const prov = fieldProvenance(context, "title");
-    for (const text of splitProse(change.title)) raw.push({ text, provenance: prov });
+    for (const text of splitProse(change.title)) push(text, prov);
   }
   if (descProv) {
     for (const piece of tagged) {
       if (piece.declared) continue;
-      raw.push({ text: piece.text, provenance: descProv });
+      push(piece.text, descProv);
     }
   }
   for (const commit of change.commits) {
-    for (const text of splitProse(commit.message)) raw.push({ text, provenance: commit.provenance });
+    for (const text of splitProse(commit.message)) push(text, commit.provenance);
   }
   for (const file2 of change.files) {
     if (isSkippedCommentPath(file2.path)) continue;
-    for (const { content, line } of commentLines(file2)) {
-      if (!content || isDirective(content) || !isWholeSentence(content)) continue;
-      raw.push({
-        text: content,
-        provenance: { ...file2.provenance, location: `${file2.path}:${line}` }
-      });
+    for (const para of commentParagraphs(commentLines(file2))) {
+      for (const cand of sentencesFromParagraph(file2.path, file2.provenance, para)) {
+        push(cand.text, cand.provenance);
+      }
     }
   }
   const seen = /* @__PURE__ */ new Set();
@@ -36943,7 +37060,7 @@ var SECTION_CSS = [
   // claims
   ".claim{border-bottom:1px solid var(--border);padding:.75rem 0}",
   ".claim-text{margin:.1rem 0 .4rem;max-width:75ch}",
-  ".claim-declared,.claim-selected,.no-claim,.context-reduction,.context-null{margin:.4rem 0}",
+  ".claim-declared,.claim-weak,.claim-selected,.no-claim,.context-reduction,.context-null{margin:.4rem 0}",
   ".claim-selected{font-weight:600}",
   ".candidates{margin:.6rem 0}",
   ".candidates .claim:last-child{border-bottom:0}",
@@ -37146,10 +37263,11 @@ function claimList(record2) {
   const selectedId = record2.runtime?.selectedClaim.status === "identified" ? record2.runtime.selectedClaim.id : void 0;
   const items = record2.claims.map((c) => {
     const probability2 = c.probability === null ? '<span class="muted claim-declared">declared, no classifier signal</span>' : `<span class="tag-signal">${signalLabel()}</span> ${signalBar("Claim signal", c.probability)}`;
+    const weak = isCommentCandidate(c.provenance) ? '<span class="muted claim-weak">from a code comment, weak source</span> ' : "";
     const selected = selectedId !== void 0 && c.id === selectedId;
     const mark = selected ? ' data-selected="true"' : "";
     const label = selected ? '<p class="claim-selected">Claim the loop worked on</p>' : "";
-    return `<div class="claim"${mark} data-claim-id="${escapeHtml(c.id)}">${label}<h3>${escapeHtml(c.id)}</h3><p class="claim-text">${escapeHtml(c.text)}</p>${chip(c.provenance)} ${probability2}</div>`;
+    return `<div class="claim"${mark} data-claim-id="${escapeHtml(c.id)}">${label}<h3>${escapeHtml(c.id)}</h3><p class="claim-text">${escapeHtml(c.text)}</p>${chip(c.provenance)} ${weak}${probability2}</div>`;
   });
   return items.join("");
 }
