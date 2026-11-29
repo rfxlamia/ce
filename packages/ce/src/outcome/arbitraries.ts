@@ -284,7 +284,7 @@ const arbBranchSurfaceUnsupported: fc.Arbitrary<ResolveInput> = arbSupportedMiss
   },
 );
 
-/** Required, supported surface: the shared head of branches 5, 6 and 7. */
+/** Required, supported surface: the shared head of branches 5, 6, 7 and 8. */
 function arbSupportedRequired(
   arbRuntime: fc.Arbitrary<RuntimeResult | undefined>,
 ): fc.Arbitrary<ResolveInput> {
@@ -308,20 +308,28 @@ const arbBranchNoObservation: fc.Arbitrary<ResolveInput> = arbSupportedRequired(
   ),
 );
 
-/** 6. observations present, summary incomplete -> ERROR / evidence-incomplete. */
+/** 6. observations present, first Observation blank -> ERROR / target-blank. */
+const arbBranchTargetBlank: fc.Arbitrary<ResolveInput> = arbSupportedRequired(
+  fc.record({
+    finalState: arbFinalState,
+    evidence: arbPassingSummary.map((s) => ({ ...s, firstObservationBlank: true as const })),
+  }),
+);
+
+/** 7. observations present, summary incomplete -> ERROR / evidence-incomplete. */
 const arbBranchEvidenceIncomplete: fc.Arbitrary<ResolveInput> = arbSupportedRequired(
   fc.record({ finalState: arbFinalState, evidence: arbFailingNonEmptySummary }),
 );
 
-/** 7. observations present, summary complete -> EVIDENCED / evidence-collected. */
+/** 8. observations present, summary complete -> EVIDENCED / evidence-collected. */
 const arbBranchEvidenced: fc.Arbitrary<ResolveInput> = arbSupportedRequired(
   fc.record({ finalState: arbFinalState, evidence: arbPassingSummary }),
 );
 
 /**
- * Weights sum to 100. Outcome shares: EVIDENCED 30, SKIPPED 20,
- * UNSUPPORTED 20, ERROR 30 (stage-error 12, assessment-missing 6,
- * no-observation 6, evidence-incomplete 6). Branches 1 to 6 may randomly
+ * Weights sum to 100. Outcome shares: EVIDENCED 24, SKIPPED 20,
+ * UNSUPPORTED 20, ERROR 36 (stage-error 12, assessment-missing 6,
+ * no-observation 6, target-blank 6, evidence-incomplete 6). Branches 1 to 7 may randomly
  * resolve elsewhere never: each is built so its own branch always fires.
  */
 export const arbResolveInput: fc.Arbitrary<ResolveInput> = fc.oneof(
@@ -330,6 +338,7 @@ export const arbResolveInput: fc.Arbitrary<ResolveInput> = fc.oneof(
   { weight: 20, arbitrary: arbBranchNotRequired },
   { weight: 20, arbitrary: arbBranchSurfaceUnsupported },
   { weight: 6, arbitrary: arbBranchNoObservation },
+  { weight: 6, arbitrary: arbBranchTargetBlank },
   { weight: 6, arbitrary: arbBranchEvidenceIncomplete },
-  { weight: 30, arbitrary: arbBranchEvidenced },
+  { weight: 24, arbitrary: arbBranchEvidenced },
 );

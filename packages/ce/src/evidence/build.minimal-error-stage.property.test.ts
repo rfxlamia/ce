@@ -9,6 +9,7 @@ import { buildMinimalRunRecord } from './build.js';
 const EXPECTED_STAGE = {
   'assessment-missing': 'assessment',
   'no-observation': 'runtime',
+  'target-blank': 'runtime',
   'evidence-incomplete': 'runtime',
 } as const;
 
@@ -32,11 +33,16 @@ describe('Feature: evidence-bundle, Property 8: Minimal_Bundle error.stage follo
     );
   });
 
-  it('maps assessment-missing, no-observation and evidence-incomplete without errorStage, with causeName null', () => {
+  it('maps assessment-missing, no-observation, target-blank and evidence-incomplete without errorStage, with causeName null', () => {
     fc.assert(
       fc.property(
         buildRunRecordInputArb,
-        fc.constantFrom<MappedReason>('assessment-missing', 'no-observation', 'evidence-incomplete'),
+        fc.constantFrom<MappedReason>(
+          'assessment-missing',
+          'no-observation',
+          'target-blank',
+          'evidence-incomplete',
+        ),
         (input, reason) => {
           const resolution: Resolution = { outcome: 'ERROR', reason };
           // These reasons carry no StageError, so no cause exists.

@@ -17,7 +17,7 @@ import type { CapabilityEntry, RuntimeHookInput } from '../run/types.js';
 import { changeTermsFrom } from './decide.js';
 import type { RuntimeTrace } from '../evidence/trace.js';
 import { runLoop, type LoopClock, type LoopResult, type RunLoopInput, type StepLogEntry } from './loop.js';
-import { createRedactor } from './observe.js';
+import { createRedactor, isBlankObservation } from './observe.js';
 import type { PlaywrightPage } from './playwright-types.js';
 import { resizePngInBrowser } from './resize.js';
 import { targetOptionsFromConfig, type TargetHandle, type TargetOptions } from './target.js';
@@ -125,16 +125,22 @@ export function mapLoopResultToRuntimeResult(input: MapLoopResultInput): Runtime
   if (loopResult.subjectBox !== undefined) trace.finalBox = { ...loopResult.subjectBox };
   trace.finalSignals = { ...loopResult.finalSignals };
 
+  const evidence: RuntimeResult['evidence'] = {
+    change: evidenceChange,
+    claim,
+    subject: { url: baseUrl },
+    actions,
+    observations: loopResult.observations.map((o) => ({ step: o.step, screenshot: o.screenshot })),
+    artifacts: { runDir, reportPath: path.join(runDir, 'report.html') },
+  };
+  const first = loopResult.observations[0];
+  if (first !== undefined && isBlankObservation(first)) {
+    evidence.firstObservationBlank = true;
+  }
+
   return {
     finalState: loopResult.finalState,
-    evidence: {
-      change: evidenceChange,
-      claim,
-      subject: { url: baseUrl },
-      actions,
-      observations: loopResult.observations.map((o) => ({ step: o.step, screenshot: o.screenshot })),
-      artifacts: { runDir, reportPath: path.join(runDir, 'report.html') },
-    },
+    evidence,
     trace,
   };
 }

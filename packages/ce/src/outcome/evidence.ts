@@ -19,6 +19,8 @@ export interface EvidenceSummary {
   actions: { kind: string; description: string }[];
   observations: { step: number; screenshot: string }[];
   artifacts: { runDir: string; reportPath: string };
+  /** True when observations[0] had no elements and no non-blank text. Omitted otherwise. */
+  firstObservationBlank?: boolean;
 }
 
 function nonEmpty(value: string | undefined): boolean {

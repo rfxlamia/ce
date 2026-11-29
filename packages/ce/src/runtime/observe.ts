@@ -42,6 +42,11 @@ export interface Observation {
   screenshot: string;
 }
 
+/** True when the Observation has no actionable element and no non-blank text block. */
+export function isBlankObservation(o: Observation): boolean {
+  return o.elements.length === 0 && !(o.textBlocks ?? []).some((t) => t.trim() !== '');
+}
+
 export interface ObserveOptions {
   page: PlaywrightPage;
   step: number;
