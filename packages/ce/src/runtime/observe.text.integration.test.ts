@@ -112,7 +112,8 @@ describe('observe text blocks', () => {
       };
       const first = await observe(options);
       await page.evaluate(() => {
-        document.createTreeWalker = () => {
+        const pageGlobal = globalThis as unknown as { document: { createTreeWalker: () => never } };
+        pageGlobal.document.createTreeWalker = () => {
           throw new Error('x');
         };
       });
