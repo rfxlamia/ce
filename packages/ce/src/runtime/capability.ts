@@ -221,6 +221,7 @@ export function createBrowserCapability(deps: BrowserCapabilityDeps): Capability
       };
       const fixtures = runtime.fixtures ?? {};
       const selected = selectClaim(claims, assessment);
+      const redactText = deps.makeRedactText?.(config, deps.env);
 
       let target: TargetHandle | undefined;
       let browser: BrowserLike | undefined;
@@ -252,6 +253,7 @@ export function createBrowserCapability(deps: BrowserCapabilityDeps): Capability
         };
         if (signal !== undefined) loopInput.signal = signal;
         if (deps.clock !== undefined) loopInput.clock = deps.clock;
+        if (redactText !== undefined) loopInput.redactText = redactText;
         const launched = browser;
         if (launched.resizePng !== undefined) {
           loopInput.resizeImage = (png, maxSide, timeoutMs) => launched.resizePng!(png, maxSide, timeoutMs);

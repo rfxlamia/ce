@@ -104,6 +104,8 @@ export interface RunLoopInput {
    * an oversize final screenshot is sent as is and the gateway rejects it locally.
    */
   resizeImage?: (png: Uint8Array, maxSide: number, timeoutMs: number) => Promise<Uint8Array | undefined>;
+  /** Page-text redactor for this run. Applied after fixture redaction and before the per-block cut. */
+  redactText?: (text: string) => string;
 }
 
 /** `signal.reason` of the loop's own deadline abort; lets callers tell it from an outside abort. */
@@ -543,6 +545,7 @@ export async function runLoop(input: RunLoopInput): Promise<LoopResult> {
         targetOrigin,
         fixtureValues,
         changeTerms,
+        ...(input.redactText !== undefined ? { redactText: input.redactText } : {}),
       });
       let response: Jev_Response | typeof STOPPED;
       try {
