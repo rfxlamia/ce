@@ -32,5 +32,9 @@
         ]
       }
     ]
+  },
+  "enabledPlugins": {
+    "mattpocock-skills@claude-plugins-official": true,
+    "beads-superpowers@beads-superpowers-marketplace": false
   }
 }

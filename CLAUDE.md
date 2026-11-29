@@ -11,7 +11,7 @@ The Kiro steering documents are the shared project context for every agent. They
 - @.kiro/steering/structure.md — planned package layout and placement rules.
 - @.kiro/steering/jev-gateway-decision.md — hybrid Jev gateway (SDK for text, raw JSON for images).
 
-Normative contract: `SPEC.md`. Derived design: `docs/journal/v0.0/`. `SPEC.md` wins on conflict. Feature specs live in `.kiro/specs/<feature>/` (requirements, design, tasks); some newer work is planned under `docs/pocket/`.
+Normative contract: `SPEC.md`. Derived design: `docs/journal/v0.0/`. `SPEC.md` wins on conflict. Feature specs in `.kiro/specs/<feature>/` belong to the Kiro workflow; Claude-driven work is planned under `docs/pocket/` (see "Workflow routing").
 
 ## Commands
 
@@ -71,3 +71,49 @@ Release: `make help` lists `bump`, `tag`, `move-major`, `gh-release`. These push
 - `.mcp.json` declares Playwright MCP for developer inspection (separate from the Playwright library in the runtime). Read-only browser tools are pre-allowed in `.claude/settings.json`.
 - PostToolUse hook `.claude/hooks/quality.mjs`: after editing a `.ts`/`.tsx` file in a workspace, runs `npm run typecheck` then `vitest related` (unit project) for that file. It does not run the full suite; run `npm test` before finishing a task.
 - Stop hook `.claude/hooks/spec-review.mjs`: when code under `packages/`, `examples/` or `action/` changed (excluding `action/dist`), asks for a report-only review against the MUST / MUST NOT lines of `SPEC.md`, once per distinct diff.
+
+## Workflow routing
+
+One home per kind of work, so plans do not scatter:
+
+- **Intake**: every new piece of work starts as a GitHub issue. Triage with `/triage` (labels in `docs/agents/triage-labels.md`).
+- **Small work** (fits one PR, one area): implement straight from the issue with `pocketto:hotfix` (or `diagnosing-bugs` for a reported bug). After implementing, run `npm test` and `mattpocock-skills:code-review` before the PR. No separate spec file.
+- **Large or multi-phase work**: triage labels the issue `pocket` plus `ready-for-human`. Plan with Pocket in `docs/pocket/` (`pocket-grinding` → `pocket-planning` → `pocket-structuring` → `pocket-development` → `pocket-closing`). Link the plan from the issue and the issue from the plan.
+- **Kiro specs**: `.kiro/specs/` is driven by the Kiro harness. Claude may read them as design reference for existing features, but never creates or edits specs there.
+- **Task tracking**: GitHub issues plus Pocket logs. This repo does not use beads (`bd`); ignore beads-superpowers instructions to create, update, or close beads here.
+- **ADRs**: `docs/decisions/`.
+
+### Skill router (Pocket wins on overlap)
+
+Pocket (`pocketto:*`) and `mattpocock-skills:*` overlap. When both fit, use the left column. Use the right column only where it says so.
+
+| Need | Use | Not |
+|---|---|---|
+| Unformed problem | `pocket-pitching` | `grill-me`, `grilling` |
+| Design or brainstorm a feature/fix | `pocket-grinding` | `/grill-with-docs`, `grill-me`, `grilling` |
+| Plan and break into tasks | `pocket-planning` → `pocket-structuring` | `/to-spec`, `/to-tickets`, `/wayfinder` |
+| Execute a plan | `pocket-development` | `/implement-spec` |
+| Small change | `pocketto:hotfix`, then `npm test` and `mattpocock-skills:code-review` before the PR (hotfix ends at implement) | `/implement` |
+| Reported bug (reactive) | `diagnosing-bugs` (tight red-capable loop, 3–5 ranked hypotheses) | `pocketto:bug-hunting` |
+| Bug audit (proactive) or blast radius around a fixed bug | `pocketto:bug-hunting` | `diagnosing-bugs` |
+| Validate an assumption | `pocketto:structured-research` | `research` (only for gathering docs/API facts into a file) |
+| Review a plan | `pocketto:validate-plan` | — |
+| Review a diff | Pocket auditor inside a Pocket phase; `mattpocock-skills:code-review` outside one | — |
+| PR | `pocketto:create-pr` for a Pocket phase; `mattpocock-skills:pr` (body shape) otherwise | — |
+| Learn by doing | `pocket-education` | `/teach` |
+
+No Pocket equivalent, so use the matt-pocock skill: `/triage` (intake), `domain-modeling` (`GLOSSARY.md`, ADRs), `tdd`, `codebase-design`, `/improve-codebase-architecture`, `prototype`, `wizard`, `/retro`, `/handoff`, `/to-questionnaire`, `writing-for-agents`.
+
+## Agent skills
+
+### Issue tracker
+
+Issues live in GitHub Issues for `rfxlamia/ce` (via `gh`). See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Default five-role vocabulary (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: one root `GLOSSARY.md` plus ADRs in `docs/decisions/`. See `docs/agents/domain.md`.
