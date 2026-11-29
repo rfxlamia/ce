@@ -222,6 +222,9 @@ function toRelativePath(url: string): string {
   return stripped === '' || /^[?#]/.test(stripped) ? `/${stripped}` : stripped;
 }
 
+/** Cumulative cap on page-text blocks. A block that would pass it is dropped with every block after it. */
+const TEXT_TOTAL_LIMIT = 2000;
+
 /** Page-text blocks for the `text:` section: redact, cut, dedup, rank, then cap. */
 export function selectTextBlocks(input: {
   blocks: readonly string[];
@@ -229,7 +232,16 @@ export function selectTextBlocks(input: {
   fixtureValues: readonly string[];
   redactText?: (text: string) => string;
 }): string[] {
-  return input.blocks.map((block) => sanitizeText(block, { maxLength: PATH_TEXT_LIMIT, fixtureValues: [] }));
+  // The budget is the length after redaction and before the per-block cut, so a block
+  // longer than the remaining room drops itself and every later block (AC7).
+  const selected: string[] = [];
+  let used = 0;
+  for (const block of input.blocks) {
+    if (used + block.length > TEXT_TOTAL_LIMIT) break;
+    selected.push(sanitizeText(block, { maxLength: PATH_TEXT_LIMIT, fixtureValues: [] }));
+    used += block.length;
+  }
+  return selected;
 }
 
 /**

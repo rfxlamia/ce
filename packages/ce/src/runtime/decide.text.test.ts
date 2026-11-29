@@ -48,4 +48,18 @@ describe('decision state page text', () => {
     expect(selected).toEqual([`${'a'.repeat(199)}…`]);
     expect(selected[0]).toHaveLength(200);
   });
+
+  it('AC7 keeps blocks while their lengths sum to 2000 and drops the tail', () => {
+    const blocks = Array.from({ length: 30 }, (_, index) => `${String(index).padStart(2, '0')}${'x'.repeat(98)}`);
+    const selected = selectTextBlocks({ blocks, changeTerms: new Set(), fixtureValues: [] });
+    expect(selected).toEqual(blocks.slice(0, 20));
+    for (const dropped of blocks.slice(20)) {
+      expect(selected).not.toContain(dropped);
+    }
+
+    const wide = ['a'.repeat(1500), 'b'.repeat(600), 'c'.repeat(10)];
+    expect(selectTextBlocks({ blocks: wide, changeTerms: new Set(), fixtureValues: [] })).toEqual([
+      `${'a'.repeat(199)}…`,
+    ]);
+  });
 });
