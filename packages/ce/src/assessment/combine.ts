@@ -27,6 +27,31 @@ function isNonObservableSurface(surface: Surface): surface is (typeof NON_OBSERV
   return NON_OBSERVABLE_SET.has(surface);
 }
 
+type InBandEntry = NonNullable<Assessment['record']['policyDecision']>['inBand'][number];
+
+/**
+ * Band hits that can flip `probabilityNeeded` (issue #38). Closed-band flags
+ * only: `adequate + band` and `observable - band` disagree with
+ * `Math.abs(x - t) <= band` on a ulp. Surface suppression does not clear a hit.
+ */
+function flipCapableHits(
+  s: SubjectProbabilities,
+  observableThreshold: number,
+  adequateThreshold: number,
+  uncertaintyBand: number,
+): InBandEntry[] {
+  const roInBand = Math.abs(s.runtimeObservable - observableThreshold) <= uncertaintyBand;
+  const caInBand = Math.abs(s.checksAdequate - adequateThreshold) <= uncertaintyBand;
+  const hits: InBandEntry[] = [];
+  if (roInBand && (s.checksAdequate < adequateThreshold || caInBand)) {
+    hits.push({ subjectId: s.claimId, probability: 'runtimeObservable' });
+  }
+  if (caInBand && (s.runtimeObservable >= observableThreshold || roInBand)) {
+    hits.push({ subjectId: s.claimId, probability: 'checksAdequate' });
+  }
+  return hits;
+}
+
 export interface CombineResult {
   perClaim: PerClaimAssessment[];
   required: boolean;
@@ -48,19 +73,20 @@ export function combine(
   const probabilityNeeded = (s: SubjectProbabilities): boolean =>
     s.runtimeObservable >= observableThreshold && s.checksAdequate < adequateThreshold;
 
-  const perClaim: PerClaimAssessment[] = subjects.map((s) => {
-    const observableUncertain = Math.abs(s.runtimeObservable - observableThreshold) <= uncertaintyBand;
-    const adequateUncertain = Math.abs(s.checksAdequate - adequateThreshold) <= uncertaintyBand;
-    return {
+  const assessed = subjects.map((s) => {
+    const hits = flipCapableHits(s, observableThreshold, adequateThreshold, uncertaintyBand);
+    const entry: PerClaimAssessment = {
       claimId: s.claimId,
       runtimeObservable: s.runtimeObservable,
       checksAdequate: s.checksAdequate,
       surface: s.surface,
       surfaceConfidence: s.surfaceConfidence,
       needed: probabilityNeeded(s) && !isNonObservableSurface(s.surface),
-      uncertain: observableUncertain || adequateUncertain,
+      uncertain: hits.length > 0,
     };
+    return { entry, hits };
   });
+  const perClaim = assessed.map((a) => a.entry);
 
   const surfaceSuppressed: NonNullable<CombineResult['surfaceSuppressed']> = [];
   for (const s of subjects) {
@@ -85,16 +111,7 @@ export function combine(
   if (surfaceSuppressed.length > 0) result.surfaceSuppressed = surfaceSuppressed;
 
   if (decidedBy === 'policy') {
-    const inBand: NonNullable<Assessment['record']['policyDecision']>['inBand'] = [];
-    for (const s of subjects) {
-      if (Math.abs(s.runtimeObservable - observableThreshold) <= uncertaintyBand) {
-        inBand.push({ subjectId: s.claimId, probability: 'runtimeObservable' });
-      }
-      if (Math.abs(s.checksAdequate - adequateThreshold) <= uncertaintyBand) {
-        inBand.push({ subjectId: s.claimId, probability: 'checksAdequate' });
-      }
-    }
-    result.policyDecision = { policy: onUncertain, inBand };
+    result.policyDecision = { policy: onUncertain, inBand: assessed.flatMap((a) => a.hits) };
   }
 
   return result;

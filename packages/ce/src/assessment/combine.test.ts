@@ -56,8 +56,8 @@ describe('combine', () => {
   });
 
   it('needed and uncertain together: classifier decides, no policy record', () => {
-    // needed (0.95, 0.1) plus a second subject inside the band
-    const r = combine([subj('a', 0.95, 0.1), subj('b', 0.55, 0.9)], base);
+    // needed (0.95, 0.1) plus a flip-capable band hit (RO 0.55, CA 0.2)
+    const r = combine([subj('a', 0.95, 0.1), subj('b', 0.55, 0.2)], base);
     expect(r.perClaim[1]!.uncertain).toBe(true);
     expect(r).toMatchObject({ required: true, decidedBy: 'classifier' });
     expect(r.policyDecision).toBeUndefined();
@@ -159,6 +159,57 @@ describe('combine', () => {
       expect(r.surfaceSuppressed).toEqual([{ subjectId: 'c1', surface: 'backend_internal' }]);
     },
   );
+
+  it('precision-166: a band hit that cannot flip needed is not uncertain', () => {
+    // RO 0.28 is far below 0.6; CA 0.61 sits inside the 0.7 band. RO alone decides not needed.
+    const r = combine([subj('precision-166', 0.28, 0.61)], base);
+    expect(r.perClaim[0]).toMatchObject({ needed: false, uncertain: false });
+    expect(r.required).toBe(false);
+  });
+
+  it('mirror: RO in band is not uncertain when CA is far above adequate', () => {
+    const r = combine([subj('a', 0.62, 0.95)], base);
+    expect(r.perClaim[0]!.uncertain).toBe(false);
+  });
+
+  it('both probabilities in band: uncertain', () => {
+    const r = combine([subj('a', 0.55, 0.75)], base);
+    expect(r.perClaim[0]!.uncertain).toBe(true);
+  });
+
+  it('RO in band with CA low is uncertain', () => {
+    const r = combine([subj('a', 0.55, 0.2)], base);
+    expect(r.perClaim[0]!.uncertain).toBe(true);
+  });
+
+  it('CA in band with RO high is uncertain and needed', () => {
+    const r = combine([subj('a', 0.9, 0.65)], base);
+    expect(r.perClaim[0]).toMatchObject({ needed: true, uncertain: true });
+  });
+
+  it('backend_internal keeps a flip-capable band hit uncertain (mocked-payment-retry-503)', () => {
+    const r = combine([subj('mocked-payment-retry-503', 0.55, 0.2, 'backend_internal')], base);
+    expect(r.perClaim[0]).toMatchObject({ needed: false, uncertain: true });
+  });
+
+  it('inBand lists only the flip-capable hit', () => {
+    const r = combine([subj('a', 0.55, 0.2)], base);
+    expect(r.decidedBy).toBe('policy');
+    expect(r.policyDecision).toEqual({
+      policy: 'evidence',
+      inBand: [{ subjectId: 'a', probability: 'runtimeObservable' }],
+    });
+  });
+
+  it('a subject whose band hit cannot flip needed contributes no inBand entry', () => {
+    const r = combine([subj('far', 0.28, 0.65), subj('edge', 0.55, 0.2)], base);
+    expect(r.perClaim[0]).toMatchObject({ uncertain: false });
+    expect(r.perClaim[1]).toMatchObject({ uncertain: true });
+    expect(r.policyDecision).toEqual({
+      policy: 'evidence',
+      inBand: [{ subjectId: 'edge', probability: 'runtimeObservable' }],
+    });
+  });
 
   it('falls back over all subjects when every subject is suppressed and none is uncertain', () => {
     const r = combine(
