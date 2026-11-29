@@ -98871,9 +98871,14 @@ var SelectedClaimRecord = external_exports.discriminatedUnion("status", [
   external_exports.strictObject({ status: external_exports.literal("identified"), id: external_exports.string() }),
   external_exports.strictObject({ status: external_exports.literal("not_identified") })
 ]);
+var FinalPageRecord = external_exports.strictObject({
+  step: external_exports.number().int().nonnegative(),
+  reason: external_exports.enum(["last", "start-page", "return-mismatch", "return-failed"])
+});
 var RuntimeRecord = external_exports.strictObject({
   stopReason: StopReasonSchema,
-  selectedClaim: SelectedClaimRecord
+  selectedClaim: SelectedClaimRecord,
+  finalPage: FinalPageRecord.optional()
 });
 var ContextRecord = external_exports.strictObject({
   change: external_exports.strictObject({
