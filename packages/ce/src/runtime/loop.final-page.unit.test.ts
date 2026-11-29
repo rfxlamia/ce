@@ -330,6 +330,7 @@ describe('final image page', () => {
     expect(json).not.toContain(SECRET);
     expect(json).not.toContain(RAW_WITH_SECRET);
     expect(json).not.toContain('rawUrl');
+    expect(record.runtime?.finalPage).toEqual({ step: 0, reason: 'start-page' });
   });
 
   it('(h) does not reload or capture when give_up follows leaving the origin', async () => {

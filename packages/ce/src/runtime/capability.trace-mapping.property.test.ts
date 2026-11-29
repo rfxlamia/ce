@@ -106,6 +106,18 @@ const scenarioArb = fc.uniqueArray(fixtureValue, { minLength: 1, maxLength: 3 })
               finalImageError: fc.option(fc.constantFrom('timeout', 'bad_request', 'rate_limited', 'time-budget' as const), {
                 nil: undefined,
               }),
+              finalPage: fc.option(
+                fc.record({
+                  step: fc.nat({ max: 12 }),
+                  reason: fc.constantFrom(
+                    'last' as const,
+                    'start-page' as const,
+                    'return-mismatch' as const,
+                    'return-failed' as const,
+                  ),
+                }),
+                { nil: undefined },
+              ),
             }).map((rest) => ({ fixtures, observations, perStep, ...rest })),
           ),
       ),
@@ -136,6 +148,7 @@ describe('evidence-bundle Property 21: trace mirrors LoopResult', () => {
         if (s.finalScreenshot !== undefined) loopResult.finalScreenshot = s.finalScreenshot;
         if (s.finalImageModel !== undefined) loopResult.finalImageModel = s.finalImageModel;
         if (s.finalImageError !== undefined) loopResult.finalImageError = s.finalImageError;
+        if (s.finalPage !== undefined) loopResult.finalPage = { ...s.finalPage };
 
         const input = {
           loopResult,
@@ -176,14 +189,16 @@ describe('evidence-bundle Property 21: trace mirrors LoopResult', () => {
         expect('finalScreenshot' in t).toBe(s.finalScreenshot !== undefined);
         expect('finalImageModel' in t).toBe(s.finalImageModel !== undefined);
         expect('finalImageError' in t).toBe(s.finalImageError !== undefined);
+        expect('finalPage' in t).toBe(s.finalPage !== undefined);
         if (s.finalScreenshot !== undefined) expect(t.finalScreenshot).toBe(s.finalScreenshot);
         if (s.finalImageModel !== undefined) expect(t.finalImageModel).toBe(s.finalImageModel);
         if (s.finalImageError !== undefined) expect(t.finalImageError).toBe(s.finalImageError);
+        if (s.finalPage !== undefined) expect(t.finalPage).toEqual(s.finalPage);
 
         // No fixture value in any action description; no payload fields leak into the trace.
         for (const step of t.steps) for (const value of s.fixtures) expect(step.action.description).not.toContain(value);
         expect(Object.keys(t).every((k) =>
-          ['steps', 'eventLog', 'finalScreenshot', 'finalImageModel', 'finalImageError', 'finalBox', 'finalSignals', 'stopReason', 'modelIds'].includes(k),
+          ['steps', 'eventLog', 'finalScreenshot', 'finalImageModel', 'finalImageError', 'finalBox', 'finalSignals', 'stopReason', 'modelIds', 'finalPage'].includes(k),
         )).toBe(true);
         for (const step of t.steps) {
           expect(Object.keys(step).sort()).toEqual(

@@ -146,6 +146,34 @@ describe('runtime.selectedClaim', () => {
     expect(JSON.stringify(r.runtime)).not.toContain('The settings modal opens');
   });
 
+  it('copies finalPage from the trace only', () => {
+    const assessment = assessmentFor('browser_ui');
+    const runtime = runtimeResult({
+      status: 'identified',
+      id: 'c2',
+      text: 'The settings modal opens',
+      provenance,
+    });
+    runtime.trace = {
+      ...runtime.trace!,
+      finalPage: { step: 0, reason: 'start-page' },
+    };
+    const resolution = resolveOutcome({ assessment, runtime });
+    const r = build({
+      resolution,
+      config,
+      context,
+      claims: [claim],
+      assessment,
+      runtime,
+      error: null,
+      artifacts: [],
+      timings,
+    });
+    expect(r.runtime?.finalPage).toEqual({ step: 0, reason: 'start-page' });
+    expect(JSON.stringify(r.runtime)).not.toContain('http');
+  });
+
   it('copies not_identified without claim text', () => {
     const assessment = assessmentFor('browser_ui');
     const runtime = runtimeResult({ status: 'not_identified' });

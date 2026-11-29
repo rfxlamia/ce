@@ -33,4 +33,12 @@ export interface RuntimeTrace {
   stopReason: StopReason;
   /** Distinct returned model ids of the decide calls and the final image request, in order of first appearance. */
   modelIds: string[];
+  /**
+   * Which page the final screenshot shows. Copied from `LoopResult.finalPage`.
+   * Absent when the loop result has none (a failed loop, or a result from before this field).
+   */
+  finalPage?: {
+    step: number;
+    reason: 'last' | 'start-page' | 'return-mismatch' | 'return-failed';
+  };
 }

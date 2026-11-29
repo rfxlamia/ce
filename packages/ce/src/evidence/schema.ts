@@ -160,9 +160,16 @@ export const SelectedClaimRecord = z.discriminatedUnion('status', [
   z.strictObject({ status: z.literal('not_identified') }),
 ]);
 
+/** Which page the final screenshot shows. `step` is 0 when the loop tried to return to the start page. */
+export const FinalPageRecord = z.strictObject({
+  step: z.number().int().nonnegative(),
+  reason: z.enum(['last', 'start-page', 'return-mismatch', 'return-failed']),
+});
+
 export const RuntimeRecord = z.strictObject({
   stopReason: StopReasonSchema,
   selectedClaim: SelectedClaimRecord,
+  finalPage: FinalPageRecord.optional(),
 });
 
 /** ChangeContext minus patch text and commit messages (commits become a count). */
