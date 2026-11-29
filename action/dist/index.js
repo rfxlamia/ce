@@ -99449,6 +99449,8 @@ var SNAPSHOT_SCRIPT = String.raw`(() => {
       if (!el || inAriaHidden(el) || inSkipped(el)) return;
       const owner = ownerOf(el);
       if (!owner || !visibleOf(owner)) return;
+      // An inline element inside a visible owner can still be hidden (visibility:hidden).
+      if (el !== owner && !visibleOf(el)) return;
       const previous = parts.get(owner);
       if (previous === undefined) owners.push(owner);
       parts.set(owner, (previous || '') + chunk);

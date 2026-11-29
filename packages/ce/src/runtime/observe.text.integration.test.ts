@@ -56,6 +56,13 @@ describe('observe text blocks', () => {
     expect(observation.textBlocks).toEqual(['E.']);
   }, 60000);
 
+  it('AC3: hidden inline text inside a visible block is excluded', async () => {
+    const observation = await observeBody(
+      '<p>A <span style="visibility:hidden">Hidden.</span> B</p><p>C <em style="visibility:hidden"><b>Nested.</b></em> D</p>',
+    );
+    expect(observation.textBlocks).toEqual(['A B', 'C D']);
+  }, 60000);
+
   it('AC4: form control text is never read', async () => {
     const observation = await observeBody(
       '<input value="secretval"><textarea>typed secret</textarea><select><option>Opt one</option></select><p>Kept.</p>',
