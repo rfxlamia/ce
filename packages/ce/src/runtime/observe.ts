@@ -300,8 +300,7 @@ const SNAPSHOT_SCRIPT = String.raw`(() => {
     for (const node of chain) skipCache.set(node, skipped);
     return skipped;
   };
-  const ownerOf = (node) => {
-    let el = node.parentElement;
+  const ownerOf = (el) => {
     while (el && el !== doc.documentElement) {
       const display = displayOf(el);
       if (display !== 'inline' && display !== 'contents') return el;
@@ -312,19 +311,26 @@ const SNAPSHOT_SCRIPT = String.raw`(() => {
   const collectTexts = () => {
     const body = doc.body;
     if (!body) return [];
-    const walker = doc.createTreeWalker(body, NodeFilter.SHOW_TEXT);
+    const walker = doc.createTreeWalker(body, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
     const owners = [];
     const parts = new Map();
-    let seen = 0;
-    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      seen += 1;
-      if (seen > MAX_TEXT_NODES) break;
-      if (inAriaHidden(node.parentElement) || inSkipped(node.parentElement)) continue;
-      const owner = ownerOf(node);
-      if (!owner || !visibleOf(owner)) continue;
+    const append = (el, chunk) => {
+      if (!el || inAriaHidden(el) || inSkipped(el)) return;
+      const owner = ownerOf(el);
+      if (!owner || !visibleOf(owner)) return;
       const previous = parts.get(owner);
       if (previous === undefined) owners.push(owner);
-      parts.set(owner, (previous || '') + (node.nodeValue || ''));
+      parts.set(owner, (previous || '') + chunk);
+    };
+    let seen = 0;
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (node.nodeType === 3) {
+        seen += 1;
+        if (seen > MAX_TEXT_NODES) break;
+        append(node.parentElement, node.nodeValue || '');
+      } else if (node.tagName === 'BR') {
+        append(node.parentElement, ' ');
+      }
     }
     const names = new Set();
     for (const snap of out) if (snap.name) names.add(snap.name);

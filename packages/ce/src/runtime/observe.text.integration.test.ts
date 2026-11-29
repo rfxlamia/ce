@@ -88,4 +88,9 @@ describe('observe text blocks', () => {
     const observation = await observeBody('<div style="display:contents"><span>Saved.</span></div>');
     expect(observation.textBlocks).toEqual(['Saved.']);
   }, 60000);
+
+  it('AC20: a br does not fuse the words around it', async () => {
+    const observation = await observeBody('<p>Line one<br>Line two</p>');
+    expect(observation.textBlocks).toEqual(['Line one Line two']);
+  }, 60000);
 });
