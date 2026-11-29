@@ -20,7 +20,7 @@ The Observation of step 0 is blank when `elements.length === 0` and it has no no
 
 `resolveOutcome` inserts the check between no-observation and evidence-incomplete. Stage errors, SKIPPED, and UNSUPPORTED still win. A blank first page wins over evidence-incomplete.
 
-This is the same SPEC 7.1 grounding as `no-observation` and `evidence-incomplete`: the Subject could not be observed, so CE could not produce Evidence. `ERROR` means the CE process failed to complete.
+SPEC 7.1 defines `ERROR` as "The CE process failed to complete." Our reading, the same one behind `no-observation` and `evidence-incomplete`: the Subject could not be observed, so CE could not produce Evidence. `UNSUPPORTED` does not fit, because a blank target is not a capability gap.
 
 ### Divergence from the Kiro spec `outcome-resolver`
 
