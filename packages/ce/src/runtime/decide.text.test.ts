@@ -95,4 +95,15 @@ describe('decision state page text', () => {
       }),
     ).toEqual(['第一', '第二']);
   });
+
+  it('AC13 redacts fixture values before the block is emitted', () => {
+    const selected = selectTextBlocks({
+      blocks: ['Password hunter2 set.'],
+      changeTerms: new Set(),
+      fixtureValues: ['hunter2'],
+    });
+    expect(selected).toHaveLength(1);
+    expect(selected[0]).toContain('[redacted]');
+    expect(selected[0]).not.toContain('hunter2');
+  });
 });

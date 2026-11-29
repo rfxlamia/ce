@@ -234,16 +234,18 @@ export function selectTextBlocks(input: {
 }): string[] {
   // The budget is the length after redaction and before the per-block cut, so a block
   // longer than the remaining room drops itself and every later block (AC7).
+  const redactFixtures = createRedactor(input.fixtureValues);
   const seen = new Set<string>();
   const prepared: { text: string; weight: number; index: number }[] = [];
   let index = 0;
   for (const block of input.blocks) {
     const at = index;
     index += 1;
-    const text = sanitizeText(block, { maxLength: PATH_TEXT_LIMIT, fixtureValues: [] });
+    const redacted = redactFixtures(block);
+    const text = sanitizeText(redacted, { maxLength: PATH_TEXT_LIMIT, fixtureValues: [] });
     if (seen.has(text)) continue;
     seen.add(text);
-    prepared.push({ text, weight: block.length, index: at });
+    prepared.push({ text, weight: redacted.length, index: at });
   }
   // Stable on ties: equal proximity keeps document order.
   prepared.sort(
