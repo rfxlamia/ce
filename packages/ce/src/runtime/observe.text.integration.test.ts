@@ -54,4 +54,15 @@ describe('observe text blocks', () => {
     );
     expect(observation.textBlocks).toEqual(['E.']);
   }, 60000);
+
+  it('AC4: form control text is never read', async () => {
+    const observation = await observeBody(
+      '<input value="secretval"><textarea>typed secret</textarea><select><option>Opt one</option></select><p>Kept.</p>',
+    );
+    expect(observation.textBlocks).toEqual(['Kept.']);
+    const joined = (observation.textBlocks ?? []).join('\n');
+    expect(joined).not.toContain('secretval');
+    expect(joined).not.toContain('typed secret');
+    expect(joined).not.toContain('Opt one');
+  }, 60000);
 });

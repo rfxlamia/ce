@@ -252,6 +252,8 @@ const SNAPSHOT_SCRIPT = String.raw`(() => {
   const displayCache = new Map();
   const visibleCache = new Map();
   const ariaHiddenCache = new Map();
+  const skipCache = new Map();
+  const SKIP_TAGS = new Set(['input', 'textarea', 'select', 'option', 'script', 'style', 'noscript', 'template']);
   const displayOf = (el) => {
     let display = displayCache.get(el);
     if (display === undefined) {
@@ -283,6 +285,21 @@ const SNAPSHOT_SCRIPT = String.raw`(() => {
     for (const node of chain) ariaHiddenCache.set(node, hidden);
     return hidden;
   };
+  const inSkipped = (el) => {
+    if (!el) return false;
+    const cached = skipCache.get(el);
+    if (cached !== undefined) return cached;
+    const chain = [];
+    let skipped = false;
+    for (let node = el; node; node = node.parentElement) {
+      const known = skipCache.get(node);
+      if (known !== undefined) { skipped = known; break; }
+      chain.push(node);
+      if (SKIP_TAGS.has(node.tagName.toLowerCase())) { skipped = true; break; }
+    }
+    for (const node of chain) skipCache.set(node, skipped);
+    return skipped;
+  };
   const ownerOf = (node) => {
     let el = node.parentElement;
     while (el && el !== doc.documentElement) {
@@ -301,7 +318,7 @@ const SNAPSHOT_SCRIPT = String.raw`(() => {
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       seen += 1;
       if (seen > MAX_TEXT_NODES) break;
-      if (inAriaHidden(node.parentElement)) continue;
+      if (inAriaHidden(node.parentElement) || inSkipped(node.parentElement)) continue;
       const owner = ownerOf(node);
       if (!owner || !visibleOf(owner)) continue;
       const previous = parts.get(owner);
