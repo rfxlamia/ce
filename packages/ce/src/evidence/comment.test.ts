@@ -143,4 +143,25 @@ describe('renderPrComment small cases', () => {
     expect(`${COMMENT_MARKER}\n${stripped}`).toBe(body);
     expect(stripCommentMarker('no marker here')).toBe('no marker here');
   });
+
+  it('tags a comment-sourced Claim before the signal label and leaves a title-sourced one untagged', () => {
+    const commentClaim = {
+      id: 'c0',
+      text: 'The form shows a welcome message.',
+      probability: 0.5,
+      provenance: { provider: 'git' as const, location: 'src/a.ts:10-11' },
+    };
+    const titleClaim = {
+      id: 'c1',
+      text: 'Users can log in',
+      probability: 0.5,
+      provenance: { provider: 'github' as const, location: 'title' },
+    };
+    const lines = render(
+      make(evidencedRunRecordArb, { claims: [commentClaim, titleClaim], steps: steps3, finalState: 'reached' }),
+    ).split('\n');
+    expect(lines).toContain('- The form shows a welcome message. (from a code comment) (signal: 0.50)');
+    expect(lines).toContain('- Users can log in (signal: 0.50)');
+    expect(lines.filter((l) => l.includes('Users can log in'))[0]).not.toContain('from a code comment');
+  });
 });
