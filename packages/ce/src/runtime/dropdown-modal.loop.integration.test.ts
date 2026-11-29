@@ -407,4 +407,23 @@ describe('dropdown-in-modal loop: page text in the decision state', () => {
     },
     TIMEOUT,
   );
+
+  it(
+    'AC12: two runs of the theme scenario capture the same state sequence',
+    async () => {
+      const first = await runScenario(THEME_CLAIM, { stateReached: 0.93 });
+      try {
+        const second = await runScenario(THEME_CLAIM, { stateReached: 0.93 });
+        try {
+          expect(first.states.length).toBeGreaterThan(0);
+          expect(second.states).toEqual(first.states);
+        } finally {
+          await second.page.close();
+        }
+      } finally {
+        await first.page.close();
+      }
+    },
+    TIMEOUT,
+  );
 });
