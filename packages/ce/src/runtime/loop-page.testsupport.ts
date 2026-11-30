@@ -11,6 +11,21 @@ export const LOOP_PAGE_START = 'http://t/a';
 export const LOOP_PAGE_AWAY = 'http://t/b';
 export const LOOP_PAGE_OFF_ORIGIN = 'http://evil.example/away';
 
+/**
+ * `page.evaluate` for a fake page. Answers the loop's full-page size probe and its
+ * filled-values probe, and returns `snapshot()` as the Observation for any other script.
+ * Fakes that need a page change per click put the click count in `texts`.
+ */
+export function snapshotEvaluate(
+  snapshot: () => { elements: readonly unknown[]; texts: readonly string[] },
+): (script: unknown) => Promise<unknown> {
+  return async (script) => {
+    if (typeof script === 'string' && script.includes('scrollHeight')) return [1280, 800];
+    if (typeof script === 'string' && script.includes('values.some')) return [];
+    return snapshot();
+  };
+}
+
 export type LoopPageGoto = 'succeed' | 'timeout' | 'off-origin' | 'abort';
 
 export interface LoopPageOptions {
@@ -24,11 +39,6 @@ export interface LoopPageOptions {
   withField?: boolean;
   /** Extra buttons after the primary one, in document order. */
   extraButtons?: readonly string[];
-  /**
-   * Visible text blocks. A function receives the number of completed clicks.
-   * Combined with `progressOnClick` when both are set.
-   */
-  texts?: readonly string[] | ((clicks: number) => readonly string[]);
   /**
    * Opt-in: a text block includes the click count so each click counts as
    * progress (digest and locators stay stable).
@@ -126,11 +136,7 @@ export function loopPage(options: LoopPageOptions = {}): LoopPage {
     return options.withField === true ? [passwordField(), primary, ...extras] : [primary, ...extras];
   };
 
-  const texts = (): string[] => {
-    const provided = typeof options.texts === 'function' ? [...options.texts(clicks)] : [...(options.texts ?? [])];
-    if (options.progressOnClick === true) provided.push(`clicks ${clicks}`);
-    return provided;
-  };
+  const texts = (): string[] => (options.progressOnClick === true ? [`clicks ${clicks}`] : []);
 
   const locator = {
     count: async () => (gotoAttempted && options.locatorMissAfterGoto === true ? 0 : 1),
@@ -209,11 +215,7 @@ export function loopPage(options: LoopPageOptions = {}): LoopPage {
       reloaded = true;
       return null;
     },
-    evaluate: async (script: unknown) => {
-      if (typeof script === 'string' && script.includes('scrollHeight')) return [1280, 800];
-      if (typeof script === 'string' && script.includes('values.some')) return [];
-      return { elements: elements(), texts: texts() };
-    },
+    evaluate: snapshotEvaluate(() => ({ elements: elements(), texts: texts() })),
     screenshot: async (opts?: PlaywrightScreenshotOptions) => {
       const file = opts?.path ?? '';
       trace.push(`screenshot:${path.basename(file)}`);

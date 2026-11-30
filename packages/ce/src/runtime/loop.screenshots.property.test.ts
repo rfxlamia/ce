@@ -11,6 +11,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { JevGateway, Jev_Response } from '../jev/gateway.js';
 import { GatewayTestSupport } from './gateway.testsupport.js';
+import { snapshotEvaluate } from './loop-page.testsupport.js';
 import { runLoop } from './loop.js';
 import type { PlaywrightLocator, PlaywrightPage } from './playwright-types.js';
 
@@ -42,23 +43,19 @@ function screenshotsFakePage(plan: readonly boolean[]): { page: PlaywrightPage; 
     title: async () => 'Fake',
     locator: () => locator,
     goto: async () => undefined,
-    evaluate: (async (script: unknown) => {
-      if (typeof script === 'string' && script.includes('scrollHeight')) return [1280, 800];
-      if (typeof script === 'string' && script.includes('values.some')) return [];
-      return {
-        elements: [
-          {
-            tag: 'button',
-            role: 'button',
-            name: `Toggle ${version}`,
-            visible: true,
-            enabled: true,
-            cssPath: 'body > button',
-          },
-        ],
-        texts: [`click ${clicks}`],
-      };
-    }) as unknown as PlaywrightPage['evaluate'],
+    evaluate: snapshotEvaluate(() => ({
+      elements: [
+        {
+          tag: 'button',
+          role: 'button',
+          name: `Toggle ${version}`,
+          visible: true,
+          enabled: true,
+          cssPath: 'body > button',
+        },
+      ],
+      texts: [`click ${clicks}`],
+    })) as unknown as PlaywrightPage['evaluate'],
     screenshot: async (options) => {
       if (options?.path !== undefined) await writeFile(options.path, SCREENSHOTS_PNG);
       return SCREENSHOTS_PNG;

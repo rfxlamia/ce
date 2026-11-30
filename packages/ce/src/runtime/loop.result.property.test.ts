@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import type { AskOptions, JevGateway, Jev_Response } from '../jev/gateway.js';
 import type { Jev_Request } from '../jev/types.js';
 import { GatewayTestSupport, type FinalImageAnswer } from './gateway.testsupport.js';
+import { snapshotEvaluate } from './loop-page.testsupport.js';
 import { runLoop, type StopReason } from './loop.js';
 import type { ActionableElementSnapshot } from './observe.js';
 import type { PlaywrightPage } from './playwright-types.js';
@@ -49,11 +50,7 @@ function resFakePage(locatorCount: number): PlaywrightPage {
     title: async () => 'Result',
     locator: () => locator,
     goto: async () => undefined,
-    evaluate: async (script: unknown) => {
-      if (typeof script === 'string' && script.includes('scrollHeight')) return [1280, 800];
-      if (typeof script === 'string' && script.includes('values.some')) return [];
-      return { elements: resSnapshots, texts: [`click ${clicks}`] };
-    },
+    evaluate: snapshotEvaluate(() => ({ elements: resSnapshots, texts: [`click ${clicks}`] })),
     screenshot: async (options?: { path?: string }) => {
       const bytes = new Uint8Array([137, 80, 78, 71]);
       if (options?.path !== undefined) await writeFile(options.path, bytes);

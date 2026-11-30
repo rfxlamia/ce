@@ -5,6 +5,7 @@ import fc from 'fast-check';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { JevGateway, Jev_Response } from '../jev/gateway.js';
 import { GatewayTestSupport } from './gateway.testsupport.js';
+import { snapshotEvaluate } from './loop-page.testsupport.js';
 import { runLoop, type LoopClock } from './loop.js';
 import type { PlaywrightPage } from './playwright-types.js';
 
@@ -44,11 +45,7 @@ function makeTimeoutPage(now: () => number, calls: TimeoutCall[]): PlaywrightPag
     title: async () => 'Timeout page',
     locator: () => locator,
     goto: async () => undefined,
-    evaluate: async (script: unknown) => {
-      if (typeof script === 'string' && script.includes('scrollHeight')) return [1280, 800];
-      if (typeof script === 'string' && script.includes('values.some')) return [];
-      return { elements: TIMEOUT_SNAPSHOTS, texts: [`click ${clicks}`] };
-    },
+    evaluate: snapshotEvaluate(() => ({ elements: TIMEOUT_SNAPSHOTS, texts: [`click ${clicks}`] })),
     screenshot: async (options?: { path?: string; timeout?: number }) => {
       calls.push({ kind: 'screenshot', timeout: options?.timeout, at: now() });
       if (options?.path !== undefined) await writeFile(options.path, TIMEOUT_PNG);
