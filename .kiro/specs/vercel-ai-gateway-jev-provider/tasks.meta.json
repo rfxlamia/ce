@@ -1,0 +1,688 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1.1 Scaffold `spike/jev-vercel/`": [
+      {
+        "executionId": "3cf54009-d142-46bf-9669-05264ae5d346",
+        "chatSessionId": "sess_23c9724c-b5eb-4659-bacf-93c8f2594b30",
+        "timestamp": 1796049309342
+      },
+      {
+        "executionId": "3cf54009-d142-46bf-9669-05264ae5d346",
+        "chatSessionId": "sess_23c9724c-b5eb-4659-bacf-93c8f2594b30",
+        "timestamp": 1796049322435
+      },
+      {
+        "executionId": "3cf54009-d142-46bf-9669-05264ae5d346",
+        "chatSessionId": "sess_23c9724c-b5eb-4659-bacf-93c8f2594b30",
+        "timestamp": 1796049377211
+      }
+    ],
+    "1.2 Implement `lib/env.ts`": [
+      {
+        "executionId": "3cf54009-d142-46bf-9669-05264ae5d346",
+        "chatSessionId": "sess_23c9724c-b5eb-4659-bacf-93c8f2594b30",
+        "timestamp": 1796049309391
+      },
+      {
+        "executionId": "3cf54009-d142-46bf-9669-05264ae5d346",
+        "chatSessionId": "sess_23c9724c-b5eb-4659-bacf-93c8f2594b30",
+        "timestamp": 1796049382921
+      },
+      {
+        "executionId": "3cf54009-d142-46bf-9669-05264ae5d346",
+        "chatSessionId": "sess_23c9724c-b5eb-4659-bacf-93c8f2594b30",
+        "timestamp": 1796049443931
+      }
+    ],
+    "1.3 Implement `lib/sanitize.ts`": [
+      {
+        "executionId": "3cf54009-d142-46bf-9669-05264ae5d346",
+        "chatSessionId": "sess_23c9724c-b5eb-4659-bacf-93c8f2594b30",
+        "timestamp": 1796049309438
+      },
+      {
+        "executionId": "3cf54009-d142-46bf-9669-05264ae5d346",
+        "chatSessionId": "sess_23c9724c-b5eb-4659-bacf-93c8f2594b30",
+        "timestamp": 1796049383184
+      },
+      {
+        "executionId": "3cf54009-d142-46bf-9669-05264ae5d346",
+        "chatSessionId": "sess_23c9724c-b5eb-4659-bacf-93c8f2594b30",
+        "timestamp": 1796049444719
+      }
+    ],
+    "1.4 Write unit tests for `lib/env.ts` and `lib/sanitize.ts`": [
+      {
+        "executionId": "3cf54009-d142-46bf-9669-05264ae5d346",
+        "chatSessionId": "sess_23c9724c-b5eb-4659-bacf-93c8f2594b30",
+        "timestamp": 1796049309486
+      },
+      {
+        "executionId": "3cf54009-d142-46bf-9669-05264ae5d346",
+        "chatSessionId": "sess_23c9724c-b5eb-4659-bacf-93c8f2594b30",
+        "timestamp": 1796049450491
+      },
+      {
+        "executionId": "3cf54009-d142-46bf-9669-05264ae5d346",
+        "chatSessionId": "sess_23c9724c-b5eb-4659-bacf-93c8f2594b30",
+        "timestamp": 1796049582370
+      }
+    ],
+    "1.5 Implement `lib/client.ts` and `lib/raw.ts`": [
+      {
+        "executionId": "3cf54009-d142-46bf-9669-05264ae5d346",
+        "chatSessionId": "sess_23c9724c-b5eb-4659-bacf-93c8f2594b30",
+        "timestamp": 1796049309545
+      },
+      {
+        "executionId": "3cf54009-d142-46bf-9669-05264ae5d346",
+        "chatSessionId": "sess_23c9724c-b5eb-4659-bacf-93c8f2594b30",
+        "timestamp": 1796049450555
+      },
+      {
+        "executionId": "3cf54009-d142-46bf-9669-05264ae5d346",
+        "chatSessionId": "sess_23c9724c-b5eb-4659-bacf-93c8f2594b30",
+        "timestamp": 1796049582601
+      }
+    ],
+    "2.1 Implement `checks/models.ts`": [
+      {
+        "executionId": "3cf54009-d142-46bf-9669-05264ae5d346",
+        "chatSessionId": "sess_23c9724c-b5eb-4659-bacf-93c8f2594b30",
+        "timestamp": 1796049309602
+      },
+      {
+        "executionId": "3cf54009-d142-46bf-9669-05264ae5d346",
+        "chatSessionId": "sess_23c9724c-b5eb-4659-bacf-93c8f2594b30",
+        "timestamp": 1796049587422
+      },
+      {
+        "executionId": "3cf54009-d142-46bf-9669-05264ae5d346",
+        "chatSessionId": "sess_23c9724c-b5eb-4659-bacf-93c8f2594b30",
+        "timestamp": 1796049701926
+      }
+    ],
+    "2.2 Implement `checks/primitives.ts`": [
+      {
+        "executionId": "3cf54009-d142-46bf-9669-05264ae5d346",
+        "chatSessionId": "sess_23c9724c-b5eb-4659-bacf-93c8f2594b30",
+        "timestamp": 1796049309654
+      },
+      {
+        "executionId": "3cf54009-d142-46bf-9669-05264ae5d346",
+        "chatSessionId": "sess_23c9724c-b5eb-4659-bacf-93c8f2594b30",
+        "timestamp": 1796049588351
+      },
+      {
+        "executionId": "3cf54009-d142-46bf-9669-05264ae5d346",
+        "chatSessionId": "sess_23c9724c-b5eb-4659-bacf-93c8f2594b30",
+        "timestamp": 1796049702013
+      }
+    ],
+    "2.3 Implement `checks/latency.ts`": [
+      {
+        "executionId": "3cf54009-d142-46bf-9669-05264ae5d346",
+        "chatSessionId": "sess_23c9724c-b5eb-4659-bacf-93c8f2594b30",
+        "timestamp": 1796049309699
+      },
+      {
+        "executionId": "3cf54009-d142-46bf-9669-05264ae5d346",
+        "chatSessionId": "sess_23c9724c-b5eb-4659-bacf-93c8f2594b30",
+        "timestamp": 1796049588839
+      },
+      {
+        "executionId": "3cf54009-d142-46bf-9669-05264ae5d346",
+        "chatSessionId": "sess_23c9724c-b5eb-4659-bacf-93c8f2594b30",
+        "timestamp": 1796049702093
+      }
+    ],
+    "2.4 Implement `checks/mixed-state.ts`": [
+      {
+        "executionId": "3cf54009-d142-46bf-9669-05264ae5d346",
+        "chatSessionId": "sess_23c9724c-b5eb-4659-bacf-93c8f2594b30",
+        "timestamp": 1796049309751
+      },
+      {
+        "executionId": "3cf54009-d142-46bf-9669-05264ae5d346",
+        "chatSessionId": "sess_23c9724c-b5eb-4659-bacf-93c8f2594b30",
+        "timestamp": 1796049589370
+      },
+      {
+        "executionId": "3cf54009-d142-46bf-9669-05264ae5d346",
+        "chatSessionId": "sess_23c9724c-b5eb-4659-bacf-93c8f2594b30",
+        "timestamp": 1796049702147
+      }
+    ],
+    "3.1 Implement `run.ts` and the findings draft writer": [
+      {
+        "executionId": "3cf54009-d142-46bf-9669-05264ae5d346",
+        "chatSessionId": "sess_23c9724c-b5eb-4659-bacf-93c8f2594b30",
+        "timestamp": 1796049309789
+      },
+      {
+        "executionId": "3cf54009-d142-46bf-9669-05264ae5d346",
+        "chatSessionId": "sess_23c9724c-b5eb-4659-bacf-93c8f2594b30",
+        "timestamp": 1796049709071
+      },
+      {
+        "executionId": "3cf54009-d142-46bf-9669-05264ae5d346",
+        "chatSessionId": "sess_23c9724c-b5eb-4659-bacf-93c8f2594b30",
+        "timestamp": 1796049852551
+      }
+    ],
+    "4. Gate A: user supplies `AI_GATEWAY_API_KEY`": [
+      {
+        "executionId": "3cf54009-d142-46bf-9669-05264ae5d346",
+        "chatSessionId": "sess_23c9724c-b5eb-4659-bacf-93c8f2594b30",
+        "timestamp": 1796049309830
+      },
+      {
+        "executionId": "3cf54009-d142-46bf-9669-05264ae5d346",
+        "chatSessionId": "sess_23c9724c-b5eb-4659-bacf-93c8f2594b30",
+        "timestamp": 1796049853133
+      },
+      {
+        "executionId": "3cf54009-d142-46bf-9669-05264ae5d346",
+        "chatSessionId": "sess_23c9724c-b5eb-4659-bacf-93c8f2594b30",
+        "timestamp": 1796049923932
+      }
+    ],
+    "5.1 Run the harness with the user's key": [
+      {
+        "executionId": "e1cf1dc7-1c11-4bdf-9c56-4a8c6bf1a825",
+        "chatSessionId": "sess_5513b95d-e83b-4d75-9f49-1e4f15b0ce79",
+        "timestamp": 1796050246267
+      },
+      {
+        "executionId": "e1cf1dc7-1c11-4bdf-9c56-4a8c6bf1a825",
+        "chatSessionId": "sess_5513b95d-e83b-4d75-9f49-1e4f15b0ce79",
+        "timestamp": 1796050253565
+      },
+      {
+        "executionId": "e1cf1dc7-1c11-4bdf-9c56-4a8c6bf1a825",
+        "chatSessionId": "sess_5513b95d-e83b-4d75-9f49-1e4f15b0ce79",
+        "timestamp": 1796050295082
+      },
+      {
+        "executionId": "348a9265-e78e-43bf-96b2-e7b43874504c",
+        "chatSessionId": "sess_5513b95d-e83b-4d75-9f49-1e4f15b0ce79",
+        "timestamp": 1796050369921
+      },
+      {
+        "executionId": "348a9265-e78e-43bf-96b2-e7b43874504c",
+        "chatSessionId": "sess_5513b95d-e83b-4d75-9f49-1e4f15b0ce79",
+        "timestamp": 1796050413193
+      },
+      {
+        "executionId": "155000a0-d4f0-4268-b6c5-097135d94899",
+        "chatSessionId": "sess_5513b95d-e83b-4d75-9f49-1e4f15b0ce79",
+        "timestamp": 1796050590138
+      },
+      {
+        "executionId": "155000a0-d4f0-4268-b6c5-097135d94899",
+        "chatSessionId": "sess_5513b95d-e83b-4d75-9f49-1e4f15b0ce79",
+        "timestamp": 1796050684894
+      },
+      {
+        "executionId": "6cb2ba78-5b31-4311-b9fd-dc92d25171af",
+        "chatSessionId": "sess_5513b95d-e83b-4d75-9f49-1e4f15b0ce79",
+        "timestamp": 1796050902604
+      },
+      {
+        "executionId": "6cb2ba78-5b31-4311-b9fd-dc92d25171af",
+        "chatSessionId": "sess_5513b95d-e83b-4d75-9f49-1e4f15b0ce79",
+        "timestamp": 1796051293132
+      },
+      {
+        "executionId": "e522cd38-6c8a-4c9d-985f-de87914f3874",
+        "chatSessionId": "sess_5513b95d-e83b-4d75-9f49-1e4f15b0ce79",
+        "timestamp": 1796057134805
+      }
+    ],
+    "5.2 Complete `docs/journal/v0.0/spike-jev-vercel.md`": [
+      {
+        "executionId": "3cf54009-d142-46bf-9669-05264ae5d346",
+        "chatSessionId": "sess_23c9724c-b5eb-4659-bacf-93c8f2594b30",
+        "timestamp": 1796049310645
+      },
+      {
+        "executionId": "e1cf1dc7-1c11-4bdf-9c56-4a8c6bf1a825",
+        "chatSessionId": "sess_5513b95d-e83b-4d75-9f49-1e4f15b0ce79",
+        "timestamp": 1796050246307
+      },
+      {
+        "executionId": "e522cd38-6c8a-4c9d-985f-de87914f3874",
+        "chatSessionId": "sess_5513b95d-e83b-4d75-9f49-1e4f15b0ce79",
+        "timestamp": 1796057140386
+      },
+      {
+        "executionId": "e522cd38-6c8a-4c9d-985f-de87914f3874",
+        "chatSessionId": "sess_5513b95d-e83b-4d75-9f49-1e4f15b0ce79",
+        "timestamp": 1796057240858
+      }
+    ],
+    "5.3 Add an ADR if the results change the hybrid gateway decision": [
+      {
+        "executionId": "3cf54009-d142-46bf-9669-05264ae5d346",
+        "chatSessionId": "sess_23c9724c-b5eb-4659-bacf-93c8f2594b30",
+        "timestamp": 1796049310805
+      },
+      {
+        "executionId": "e1cf1dc7-1c11-4bdf-9c56-4a8c6bf1a825",
+        "chatSessionId": "sess_5513b95d-e83b-4d75-9f49-1e4f15b0ce79",
+        "timestamp": 1796050246341
+      },
+      {
+        "executionId": "e522cd38-6c8a-4c9d-985f-de87914f3874",
+        "chatSessionId": "sess_5513b95d-e83b-4d75-9f49-1e4f15b0ce79",
+        "timestamp": 1796057269890
+      },
+      {
+        "executionId": "e522cd38-6c8a-4c9d-985f-de87914f3874",
+        "chatSessionId": "sess_5513b95d-e83b-4d75-9f49-1e4f15b0ce79",
+        "timestamp": 1796057310257
+      }
+    ],
+    "6. Gate B: record the Go or No-Go decision": [
+      {
+        "executionId": "3cf54009-d142-46bf-9669-05264ae5d346",
+        "chatSessionId": "sess_23c9724c-b5eb-4659-bacf-93c8f2594b30",
+        "timestamp": 1796049310911
+      },
+      {
+        "executionId": "e1cf1dc7-1c11-4bdf-9c56-4a8c6bf1a825",
+        "chatSessionId": "sess_5513b95d-e83b-4d75-9f49-1e4f15b0ce79",
+        "timestamp": 1796050246380
+      }
+    ],
+    "7.1 Verify the findings list the observed reasons": [
+      {
+        "executionId": "3cf54009-d142-46bf-9669-05264ae5d346",
+        "chatSessionId": "sess_23c9724c-b5eb-4659-bacf-93c8f2594b30",
+        "timestamp": 1796049310985
+      },
+      {
+        "executionId": "e1cf1dc7-1c11-4bdf-9c56-4a8c6bf1a825",
+        "chatSessionId": "sess_5513b95d-e83b-4d75-9f49-1e4f15b0ce79",
+        "timestamp": 1796050246410
+      }
+    ],
+    "7.2 Close rfxlamia/ce#90": [
+      {
+        "executionId": "3cf54009-d142-46bf-9669-05264ae5d346",
+        "chatSessionId": "sess_23c9724c-b5eb-4659-bacf-93c8f2594b30",
+        "timestamp": 1796049311080
+      },
+      {
+        "executionId": "e1cf1dc7-1c11-4bdf-9c56-4a8c6bf1a825",
+        "chatSessionId": "sess_5513b95d-e83b-4d75-9f49-1e4f15b0ce79",
+        "timestamp": 1796050246444
+      }
+    ],
+    "7.3 Verify no code change reached the repository": [
+      {
+        "executionId": "3cf54009-d142-46bf-9669-05264ae5d346",
+        "chatSessionId": "sess_23c9724c-b5eb-4659-bacf-93c8f2594b30",
+        "timestamp": 1796049311200
+      },
+      {
+        "executionId": "e1cf1dc7-1c11-4bdf-9c56-4a8c6bf1a825",
+        "chatSessionId": "sess_5513b95d-e83b-4d75-9f49-1e4f15b0ce79",
+        "timestamp": 1796050246482
+      }
+    ],
+    "8.1 Accept `vercel` in the config schema and loader": [
+      {
+        "executionId": "3cf54009-d142-46bf-9669-05264ae5d346",
+        "chatSessionId": "sess_23c9724c-b5eb-4659-bacf-93c8f2594b30",
+        "timestamp": 1796049311280
+      },
+      {
+        "executionId": "e1cf1dc7-1c11-4bdf-9c56-4a8c6bf1a825",
+        "chatSessionId": "sess_5513b95d-e83b-4d75-9f49-1e4f15b0ce79",
+        "timestamp": 1796050246517
+      }
+    ],
+    "8.2 Add `vercel` to the credential check": [
+      {
+        "executionId": "3cf54009-d142-46bf-9669-05264ae5d346",
+        "chatSessionId": "sess_23c9724c-b5eb-4659-bacf-93c8f2594b30",
+        "timestamp": 1796049311435
+      },
+      {
+        "executionId": "e1cf1dc7-1c11-4bdf-9c56-4a8c6bf1a825",
+        "chatSessionId": "sess_5513b95d-e83b-4d75-9f49-1e4f15b0ce79",
+        "timestamp": 1796050246558
+      }
+    ],
+    "8.3 Write unit tests for credentials and provider selection": [
+      {
+        "executionId": "3cf54009-d142-46bf-9669-05264ae5d346",
+        "chatSessionId": "sess_23c9724c-b5eb-4659-bacf-93c8f2594b30",
+        "timestamp": 1796049311520
+      },
+      {
+        "executionId": "e1cf1dc7-1c11-4bdf-9c56-4a8c6bf1a825",
+        "chatSessionId": "sess_5513b95d-e83b-4d75-9f49-1e4f15b0ce79",
+        "timestamp": 1796050246593
+      }
+    ],
+    "9.1 Redact `AI_GATEWAY_API_KEY` in config": [
+      {
+        "executionId": "3cf54009-d142-46bf-9669-05264ae5d346",
+        "chatSessionId": "sess_23c9724c-b5eb-4659-bacf-93c8f2594b30",
+        "timestamp": 1796049311599
+      },
+      {
+        "executionId": "e1cf1dc7-1c11-4bdf-9c56-4a8c6bf1a825",
+        "chatSessionId": "sess_5513b95d-e83b-4d75-9f49-1e4f15b0ce79",
+        "timestamp": 1796050246623
+      }
+    ],
+    "9.2 Strip the key from the Subject environment": [
+      {
+        "executionId": "3cf54009-d142-46bf-9669-05264ae5d346",
+        "chatSessionId": "sess_23c9724c-b5eb-4659-bacf-93c8f2594b30",
+        "timestamp": 1796049311666
+      },
+      {
+        "executionId": "e1cf1dc7-1c11-4bdf-9c56-4a8c6bf1a825",
+        "chatSessionId": "sess_5513b95d-e83b-4d75-9f49-1e4f15b0ce79",
+        "timestamp": 1796050246657
+      }
+    ],
+    "9.3 Confirm the artifact writers reject the Gateway_Key": [
+      {
+        "executionId": "3cf54009-d142-46bf-9669-05264ae5d346",
+        "chatSessionId": "sess_23c9724c-b5eb-4659-bacf-93c8f2594b30",
+        "timestamp": 1796049311735
+      },
+      {
+        "executionId": "e1cf1dc7-1c11-4bdf-9c56-4a8c6bf1a825",
+        "chatSessionId": "sess_5513b95d-e83b-4d75-9f49-1e4f15b0ce79",
+        "timestamp": 1796050246696
+      }
+    ],
+    "9.4 Write property test for redaction": [
+      {
+        "executionId": "3cf54009-d142-46bf-9669-05264ae5d346",
+        "chatSessionId": "sess_23c9724c-b5eb-4659-bacf-93c8f2594b30",
+        "timestamp": 1796049311813
+      },
+      {
+        "executionId": "e1cf1dc7-1c11-4bdf-9c56-4a8c6bf1a825",
+        "chatSessionId": "sess_5513b95d-e83b-4d75-9f49-1e4f15b0ce79",
+        "timestamp": 1796050246772
+      }
+    ],
+    "9.5 Write unit tests for redaction cases": [
+      {
+        "executionId": "3cf54009-d142-46bf-9669-05264ae5d346",
+        "chatSessionId": "sess_23c9724c-b5eb-4659-bacf-93c8f2594b30",
+        "timestamp": 1796049311868
+      },
+      {
+        "executionId": "e1cf1dc7-1c11-4bdf-9c56-4a8c6bf1a825",
+        "chatSessionId": "sess_5513b95d-e83b-4d75-9f49-1e4f15b0ce79",
+        "timestamp": 1796050246818
+      }
+    ],
+    "10.1 Add `vercel` to the gateway lookup maps": [
+      {
+        "executionId": "3cf54009-d142-46bf-9669-05264ae5d346",
+        "chatSessionId": "sess_23c9724c-b5eb-4659-bacf-93c8f2594b30",
+        "timestamp": 1796049311933
+      },
+      {
+        "executionId": "e1cf1dc7-1c11-4bdf-9c56-4a8c6bf1a825",
+        "chatSessionId": "sess_5513b95d-e83b-4d75-9f49-1e4f15b0ce79",
+        "timestamp": 1796050246891
+      }
+    ],
+    "10.2 Accept `vercel` in the call log schema": [
+      {
+        "executionId": "3cf54009-d142-46bf-9669-05264ae5d346",
+        "chatSessionId": "sess_23c9724c-b5eb-4659-bacf-93c8f2594b30",
+        "timestamp": 1796049311998
+      },
+      {
+        "executionId": "e1cf1dc7-1c11-4bdf-9c56-4a8c6bf1a825",
+        "chatSessionId": "sess_5513b95d-e83b-4d75-9f49-1e4f15b0ce79",
+        "timestamp": 1796050246956
+      }
+    ],
+    "10.3 Transport routing, errors, and returned model": [
+      {
+        "executionId": "3cf54009-d142-46bf-9669-05264ae5d346",
+        "chatSessionId": "sess_23c9724c-b5eb-4659-bacf-93c8f2594b30",
+        "timestamp": 1796049312052
+      },
+      {
+        "executionId": "e1cf1dc7-1c11-4bdf-9c56-4a8c6bf1a825",
+        "chatSessionId": "sess_5513b95d-e83b-4d75-9f49-1e4f15b0ce79",
+        "timestamp": 1796050247035
+      }
+    ],
+    "10.4 Validate `jev.model` for Vercel when the findings require it": [
+      {
+        "executionId": "3cf54009-d142-46bf-9669-05264ae5d346",
+        "chatSessionId": "sess_23c9724c-b5eb-4659-bacf-93c8f2594b30",
+        "timestamp": 1796049312113
+      },
+      {
+        "executionId": "e1cf1dc7-1c11-4bdf-9c56-4a8c6bf1a825",
+        "chatSessionId": "sess_5513b95d-e83b-4d75-9f49-1e4f15b0ce79",
+        "timestamp": 1796050247082
+      }
+    ],
+    "10.5 Write gateway tests with the fake gateway and injected `fetch`": [
+      {
+        "executionId": "3cf54009-d142-46bf-9669-05264ae5d346",
+        "chatSessionId": "sess_23c9724c-b5eb-4659-bacf-93c8f2594b30",
+        "timestamp": 1796049312180
+      },
+      {
+        "executionId": "e1cf1dc7-1c11-4bdf-9c56-4a8c6bf1a825",
+        "chatSessionId": "sess_5513b95d-e83b-4d75-9f49-1e4f15b0ce79",
+        "timestamp": 1796050247138
+      }
+    ],
+    "10.6 Write property test for provider map consistency": [
+      {
+        "executionId": "3cf54009-d142-46bf-9669-05264ae5d346",
+        "chatSessionId": "sess_23c9724c-b5eb-4659-bacf-93c8f2594b30",
+        "timestamp": 1796049312233
+      },
+      {
+        "executionId": "e1cf1dc7-1c11-4bdf-9c56-4a8c6bf1a825",
+        "chatSessionId": "sess_5513b95d-e83b-4d75-9f49-1e4f15b0ce79",
+        "timestamp": 1796050247194
+      }
+    ],
+    "11. Checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "3cf54009-d142-46bf-9669-05264ae5d346",
+        "chatSessionId": "sess_23c9724c-b5eb-4659-bacf-93c8f2594b30",
+        "timestamp": 1796049312297
+      },
+      {
+        "executionId": "e1cf1dc7-1c11-4bdf-9c56-4a8c6bf1a825",
+        "chatSessionId": "sess_5513b95d-e83b-4d75-9f49-1e4f15b0ce79",
+        "timestamp": 1796050247231
+      }
+    ],
+    "12.1 Add `vercel` and `AI_GATEWAY_API_KEY` to shared arbitraries": [
+      {
+        "executionId": "3cf54009-d142-46bf-9669-05264ae5d346",
+        "chatSessionId": "sess_23c9724c-b5eb-4659-bacf-93c8f2594b30",
+        "timestamp": 1796049312343
+      },
+      {
+        "executionId": "e1cf1dc7-1c11-4bdf-9c56-4a8c6bf1a825",
+        "chatSessionId": "sess_5513b95d-e83b-4d75-9f49-1e4f15b0ce79",
+        "timestamp": 1796050247275
+      }
+    ],
+    "13.1 Regenerate schemas": [
+      {
+        "executionId": "3cf54009-d142-46bf-9669-05264ae5d346",
+        "chatSessionId": "sess_23c9724c-b5eb-4659-bacf-93c8f2594b30",
+        "timestamp": 1796049312385
+      },
+      {
+        "executionId": "e1cf1dc7-1c11-4bdf-9c56-4a8c6bf1a825",
+        "chatSessionId": "sess_5513b95d-e83b-4d75-9f49-1e4f15b0ce79",
+        "timestamp": 1796050247374
+      }
+    ],
+    "14.1 Update `packages/ce/src/init/next-steps.ts`": [
+      {
+        "executionId": "3cf54009-d142-46bf-9669-05264ae5d346",
+        "chatSessionId": "sess_23c9724c-b5eb-4659-bacf-93c8f2594b30",
+        "timestamp": 1796049312431
+      },
+      {
+        "executionId": "e1cf1dc7-1c11-4bdf-9c56-4a8c6bf1a825",
+        "chatSessionId": "sess_5513b95d-e83b-4d75-9f49-1e4f15b0ce79",
+        "timestamp": 1796050247434
+      }
+    ],
+    "14.2 Write unit tests for next-steps": [
+      {
+        "executionId": "3cf54009-d142-46bf-9669-05264ae5d346",
+        "chatSessionId": "sess_23c9724c-b5eb-4659-bacf-93c8f2594b30",
+        "timestamp": 1796049312481
+      },
+      {
+        "executionId": "e1cf1dc7-1c11-4bdf-9c56-4a8c6bf1a825",
+        "chatSessionId": "sess_5513b95d-e83b-4d75-9f49-1e4f15b0ce79",
+        "timestamp": 1796050247619
+      }
+    ],
+    "15.1 Update `action.yml` and the Action source": [
+      {
+        "executionId": "3cf54009-d142-46bf-9669-05264ae5d346",
+        "chatSessionId": "sess_23c9724c-b5eb-4659-bacf-93c8f2594b30",
+        "timestamp": 1796049312528
+      },
+      {
+        "executionId": "e1cf1dc7-1c11-4bdf-9c56-4a8c6bf1a825",
+        "chatSessionId": "sess_5513b95d-e83b-4d75-9f49-1e4f15b0ce79",
+        "timestamp": 1796050247711
+      }
+    ],
+    "15.2 Write Action tests": [
+      {
+        "executionId": "3cf54009-d142-46bf-9669-05264ae5d346",
+        "chatSessionId": "sess_23c9724c-b5eb-4659-bacf-93c8f2594b30",
+        "timestamp": 1796049312602
+      },
+      {
+        "executionId": "e1cf1dc7-1c11-4bdf-9c56-4a8c6bf1a825",
+        "chatSessionId": "sess_5513b95d-e83b-4d75-9f49-1e4f15b0ce79",
+        "timestamp": 1796050247789
+      }
+    ],
+    "15.3 Rebuild the Action bundle": [
+      {
+        "executionId": "3cf54009-d142-46bf-9669-05264ae5d346",
+        "chatSessionId": "sess_23c9724c-b5eb-4659-bacf-93c8f2594b30",
+        "timestamp": 1796049312698
+      },
+      {
+        "executionId": "e1cf1dc7-1c11-4bdf-9c56-4a8c6bf1a825",
+        "chatSessionId": "sess_5513b95d-e83b-4d75-9f49-1e4f15b0ce79",
+        "timestamp": 1796050248168
+      }
+    ],
+    "16.1 Update `README.md`": [
+      {
+        "executionId": "3cf54009-d142-46bf-9669-05264ae5d346",
+        "chatSessionId": "sess_23c9724c-b5eb-4659-bacf-93c8f2594b30",
+        "timestamp": 1796049312742
+      },
+      {
+        "executionId": "e1cf1dc7-1c11-4bdf-9c56-4a8c6bf1a825",
+        "chatSessionId": "sess_5513b95d-e83b-4d75-9f49-1e4f15b0ce79",
+        "timestamp": 1796050248263
+      }
+    ],
+    "16.2 Update `.env.example`": [
+      {
+        "executionId": "3cf54009-d142-46bf-9669-05264ae5d346",
+        "chatSessionId": "sess_23c9724c-b5eb-4659-bacf-93c8f2594b30",
+        "timestamp": 1796049312784
+      },
+      {
+        "executionId": "e1cf1dc7-1c11-4bdf-9c56-4a8c6bf1a825",
+        "chatSessionId": "sess_5513b95d-e83b-4d75-9f49-1e4f15b0ce79",
+        "timestamp": 1796050248351
+      }
+    ],
+    "16.3 Update steering": [
+      {
+        "executionId": "3cf54009-d142-46bf-9669-05264ae5d346",
+        "chatSessionId": "sess_23c9724c-b5eb-4659-bacf-93c8f2594b30",
+        "timestamp": 1796049312828
+      },
+      {
+        "executionId": "e1cf1dc7-1c11-4bdf-9c56-4a8c6bf1a825",
+        "chatSessionId": "sess_5513b95d-e83b-4d75-9f49-1e4f15b0ce79",
+        "timestamp": 1796050248417
+      }
+    ],
+    "17.1 Verify behavior left unchanged": [
+      {
+        "executionId": "3cf54009-d142-46bf-9669-05264ae5d346",
+        "chatSessionId": "sess_23c9724c-b5eb-4659-bacf-93c8f2594b30",
+        "timestamp": 1796049312868
+      },
+      {
+        "executionId": "e1cf1dc7-1c11-4bdf-9c56-4a8c6bf1a825",
+        "chatSessionId": "sess_5513b95d-e83b-4d75-9f49-1e4f15b0ce79",
+        "timestamp": 1796050248480
+      }
+    ],
+    "17.2 Final checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "3cf54009-d142-46bf-9669-05264ae5d346",
+        "chatSessionId": "sess_23c9724c-b5eb-4659-bacf-93c8f2594b30",
+        "timestamp": 1796049312926
+      },
+      {
+        "executionId": "e1cf1dc7-1c11-4bdf-9c56-4a8c6bf1a825",
+        "chatSessionId": "sess_5513b95d-e83b-4d75-9f49-1e4f15b0ce79",
+        "timestamp": 1796050248539
+      }
+    ],
+    "1. Build the spike harness foundation": [
+      {
+        "executionId": "3cf54009-d142-46bf-9669-05264ae5d346",
+        "chatSessionId": "sess_23c9724c-b5eb-4659-bacf-93c8f2594b30",
+        "timestamp": 1796049582656
+      }
+    ],
+    "2. Implement the spike checks": [
+      {
+        "executionId": "3cf54009-d142-46bf-9669-05264ae5d346",
+        "chatSessionId": "sess_23c9724c-b5eb-4659-bacf-93c8f2594b30",
+        "timestamp": 1796049702199
+      }
+    ],
+    "3. Wire the spike orchestrator": [
+      {
+        "executionId": "3cf54009-d142-46bf-9669-05264ae5d346",
+        "chatSessionId": "sess_23c9724c-b5eb-4659-bacf-93c8f2594b30",
+        "timestamp": 1796049852802
+      }
+    ],
+    "5. Run the spike and record findings": [
+      {
+        "executionId": "e522cd38-6c8a-4c9d-985f-de87914f3874",
+        "chatSessionId": "sess_5513b95d-e83b-4d75-9f49-1e4f15b0ce79",
+        "timestamp": 1796057310296
+      }
+    ]
+  }
+}
