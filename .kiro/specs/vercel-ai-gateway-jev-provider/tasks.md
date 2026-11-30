@@ -108,7 +108,7 @@ The plan has two phases, split by a human gate. Language: TypeScript (the design
     - Skip this task and note "no change" in the findings if nothing changes.
     - _Requirements: 3.5_
 
-- [~] 6. Gate B: record the Go or No-Go decision
+- [x] 6. Gate B: record the Go or No-Go decision
   - STOP. Show the user the conclusion of `docs/journal/v0.0/spike-jev-vercel.md` and ask for the decision.
   - The decision must be recorded in the findings file and in a comment on rfxlamia/ce#90 before any further task.
   - **Go**: re-triage the implementation work for the Vercel provider (issue rfxlamia/ce#90, labels per `docs/agents/triage-labels.md`), then continue with task 8.
@@ -118,16 +118,16 @@ The plan has two phases, split by a human gate. Language: TypeScript (the design
 
 - [ ] 7. No-Go branch: close the issue with no code change
   - Runs only when task 6 records a No-Go. Otherwise skip.
-  - [~] 7.1 Verify the findings list the observed reasons
+  - [x] 7.1 Verify the findings list the observed reasons
     - Confirm `docs/journal/v0.0/spike-jev-vercel.md` lists the reasons and the open items, so a later issue can reopen the question.
     - _Requirements: 3.7_
 
-  - [~] 7.2 Close rfxlamia/ce#90
+  - [ ] 7.2 Close rfxlamia/ce#90
     - Run `gh issue close 90 --repo rfxlamia/ce --comment "<summary>"` with a comment that links `docs/journal/v0.0/spike-jev-vercel.md`.
     - Ask the user to confirm before closing, since closing is not easily undone.
     - _Requirements: 3.6_
 
-  - [~] 7.3 Verify no code change reached the repository
+  - [x] 7.3 Verify no code change reached the repository
     - Run `git diff --stat` against the base branch and confirm no change under `packages/`, `action/`, `action.yml`, `schemas/`, or `README.md`.
     - Only `spike/jev-vercel/` and the findings document (and an ADR if task 5.3 added one) may change.
     - _Requirements: 3.6_
@@ -135,60 +135,60 @@ The plan has two phases, split by a human gate. Language: TypeScript (the design
 ### Phase 2: Implementation (only after a recorded Go)
 
 - [ ] 8. Provider selection and credentials
-  - [~] 8.1 Accept `vercel` in the config schema and loader
+  - [ ] 8.1 Accept `vercel` in the config schema and loader
     - `packages/ce/src/config/schema.ts`: `jev.provider` enum becomes `openrouter | typesafe | vercel`.
     - `packages/ce/src/config/load.ts`: widen the `credentials.provider` type. `CE_JEV_PROVIDER=vercel` resolves with the existing precedence.
     - An unknown value in `CE_JEV_PROVIDER` or `jev.provider` returns a validation error that lists the three accepted values.
     - Leave the default in `config/defaults.ts` as `openrouter`.
     - _Requirements: 4.1, 4.5, 4.6, 4.7, 12.4_
 
-  - [~] 8.2 Add `vercel` to the credential check
+  - [ ] 8.2 Add `vercel` to the credential check
     - `packages/ce/src/config/credentials.ts`: `KEY_NAME.vercel = 'AI_GATEWAY_API_KEY'`.
     - Unset, empty, or whitespace-only key returns the existing error shape naming `AI_GATEWAY_API_KEY` and the provider source, with no key value.
     - Do not require `OPENROUTER_API_KEY` or `TYPESAFE_API_KEY` for `vercel`.
     - _Requirements: 4.2, 4.3, 4.4_
 
-  - [~] 8.3 Write unit tests for credentials and provider selection
+  - [ ] 8.3 Write unit tests for credentials and provider selection
     - Credentials: key present, missing, empty, whitespace only, and error text with no key value. Do not read the real environment; pass an env object.
     - `CE_JEV_PROVIDER=vercel` selects `vercel`. An unknown value fails validation listing all three values. The default stays `openrouter`.
     - _Requirements: 4.2, 4.3, 4.4, 4.5, 4.6, 4.7, 9.1, 9.2, 9.7_
 
 - [ ] 9. Redaction of the Gateway_Key
-  - [~] 9.1 Redact `AI_GATEWAY_API_KEY` in config
+  - [ ] 9.1 Redact `AI_GATEWAY_API_KEY` in config
     - `packages/ce/src/config/redact.ts`: `CREDENTIAL_ENV_BY_PROVIDER.vercel = 'AI_GATEWAY_API_KEY'`. The redacted `credentials` field records provider and variable name only.
     - `packages/ce/src/config/secrets.ts`: add `AI_GATEWAY_API_KEY` to `ALWAYS_SECRET` so it is redacted everywhere the other provider keys are (logs, `run.json`, `jev-calls.jsonl`, report, PR comment, `target.log`).
     - _Requirements: 5.1, 5.2, 5.3_
 
-  - [~] 9.2 Strip the key from the Subject environment
+  - [ ] 9.2 Strip the key from the Subject environment
     - `packages/ce/src/runtime/target.ts`: add `AI_GATEWAY_API_KEY` to `CE_SECRET_NAMES` so it is removed from the environment passed to the Subject.
     - _Requirements: 5.4_
 
-  - [~] 9.3 Confirm the artifact writers reject the Gateway_Key
+  - [ ] 9.3 Confirm the artifact writers reject the Gateway_Key
     - Find the check the `run.json` and `jev-calls.jsonl` writers use to reject serialized text containing a provider key, and confirm it derives from the secret list updated in 9.1.
     - If a writer keeps its own list, add `AI_GATEWAY_API_KEY` to it.
     - _Requirements: 5.6_
 
-  - [~] 9.4 Write property test for redaction
+  - [ ] 9.4 Write property test for redaction
     - **Property 1: Redaction is idempotent and removes the Gateway_Key**
     - fast-check, at least 100 runs, keys of 8 or more characters, extending the existing redaction property file in `packages/ce/src/config/properties/`.
     - **Validates: Requirements 5.5**
 
-  - [~] 9.5 Write unit tests for redaction cases
+  - [ ] 9.5 Write unit tests for redaction cases
     - `AI_GATEWAY_API_KEY` value absent from the redacted config, `run.json`, `jev-calls.jsonl`, and the target environment.
     - The writer rejects an artifact that contains the key. Redacted config `credentials` has no key value.
     - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.6, 9.3_
 
 - [ ] 10. Jev gateway for the Vercel provider
-  - [~] 10.1 Add `vercel` to the gateway lookup maps
+  - [ ] 10.1 Add `vercel` to the gateway lookup maps
     - `packages/ce/src/jev/gateway.ts`: add `vercel` to `PINNED_MODELS` (the id chosen in the findings), `BASE_URLS` (the confirmed form, with `/typesafe` placed so both transports build the same `<base>/v1/systemone` URL), `KEY_NAMES`, and the provider unions in `HybridJevGatewayOptions` and `CreateJevGatewayOptions`.
     - Keep `openrouter` and `typesafe` entries unchanged. No single `jev.model` default applies to all providers; resolve the model from the provider.
     - _Requirements: 6.1, 6.2, 6.4, 6.5, 7.1, 12.3_
 
-  - [~] 10.2 Accept `vercel` in the call log schema
+  - [ ] 10.2 Accept `vercel` in the call log schema
     - `packages/ce/src/jev/log.ts`: `CallLogEntrySchema.provider` enum gains `vercel`.
     - _Requirements: 7.6_
 
-  - [~] 10.3 Transport routing, errors, and returned model
+  - [ ] 10.3 Transport routing, errors, and returned model
     - Text requests use the SDK transport. Image requests use the transport the findings select (JSON transport with `data_base64` unless the findings show multipart works).
     - At most one image request per run (final screenshot); the loop stays text-only.
     - An image failure raises `JevImageError`; the run resolves from text signals and the report omits the Box highlight.
@@ -197,86 +197,86 @@ The plan has two phases, split by a human gate. Language: TypeScript (the design
     - Do not inject a custom `fetch` into the SDK. Keep all `fetch` and SDK imports inside `packages/ce/src/jev/`.
     - _Requirements: 6.3, 6.6, 7.2, 7.3, 7.4, 7.5, 7.7, 7.8, 7.9_
 
-  - [~] 10.4 Validate `jev.model` for Vercel when the findings require it
+  - [ ] 10.4 Validate `jev.model` for Vercel when the findings require it
     - Only if the findings show the gateway rejects a model id form that OpenRouter accepts: add a Vercel validation branch in `createJevGateway` that returns an error naming `jev.model` and its source.
     - Otherwise add no branch and note "not required" in the task result.
     - _Requirements: 6.7_
 
-  - [~] 10.5 Write gateway tests with the fake gateway and injected `fetch`
+  - [ ] 10.5 Write gateway tests with the fake gateway and injected `fetch`
     - Text goes through the SDK transport; an image goes through the selected transport; each transport builds the same request URL; the pinned model is requested; a configured model overrides it; Returned_Model_Id is recorded.
     - Image failure raises `JevImageError` and the run still resolves from text signals.
     - One case for each error shape and each error category. `AI_GATEWAY_API_KEY` is never read from the real environment.
     - Existing `openrouter` and `typesafe` cases still pass unchanged.
     - _Requirements: 6.2, 6.3, 6.4, 6.6, 7.2, 7.3, 7.5, 7.7, 9.1, 9.4, 9.5, 9.6, 12.3_
 
-  - [~] 10.6 Write property test for provider map consistency
+  - [ ] 10.6 Write property test for provider map consistency
     - **Property 2: Provider lookup tables share one key set**
     - `PINNED_MODELS`, `BASE_URLS`, and `KEY_NAMES` have the same keys. A plain assertion over `fc.constantFrom('openrouter', 'typesafe', 'vercel')` is acceptable.
     - **Validates: Requirements 4.1, 4.4, 6.1, 6.4, 7.1**
 
-- [~] 11. Checkpoint - Ensure all tests pass
+- [ ] 11. Checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 12. Shared test arbitraries
-  - [~] 12.1 Add `vercel` and `AI_GATEWAY_API_KEY` to shared arbitraries
+  - [ ] 12.1 Add `vercel` and `AI_GATEWAY_API_KEY` to shared arbitraries
     - Extend the shared `jev.provider` and `credentials` fast-check arbitraries (`*.arbitraries.ts`) so existing property tests cover `vercel`.
     - _Requirements: 9.8_
 
 - [ ] 13. Generated schemas
-  - [~] 13.1 Regenerate schemas
+  - [ ] 13.1 Regenerate schemas
     - Run `npm run generate:config-schema -w continuous-evidence`. Confirm `schemas/ce.schema.json` lists `vercel` in the `jev.provider` enum.
     - Run `npm run generate:run-schema -w continuous-evidence` because the call log and `credentials` types changed.
     - Never hand-edit. Confirm the schema staleness tests pass and `packages/ce/src/jev/catalog.snapshot.json` is unchanged.
     - _Requirements: 8.1, 8.2, 8.3, 8.4, 8.5_
 
 - [ ] 14. `ce init` guidance
-  - [~] 14.1 Update `packages/ce/src/init/next-steps.ts`
+  - [ ] 14.1 Update `packages/ce/src/init/next-steps.ts`
     - Mention the `vercel` provider and `AI_GATEWAY_API_KEY` as an alternative. Keep OpenRouter as the default guidance.
     - When `jev.provider` or `CE_JEV_PROVIDER` selects `vercel`, report whether `AI_GATEWAY_API_KEY` is set, without printing the value.
     - _Requirements: 10.3, 10.4_
 
-  - [~] 14.2 Write unit tests for next-steps
+  - [ ] 14.2 Write unit tests for next-steps
     - Vercel selected with key set and unset; output never contains the key value; OpenRouter remains the primary snippet.
     - _Requirements: 10.3, 10.4_
 
 - [ ] 15. GitHub Action
-  - [~] 15.1 Update `action.yml` and the Action source
+  - [ ] 15.1 Update `action.yml` and the Action source
     - `action.yml`: the `jev-provider` input description lists `openrouter`, `typesafe`, and `vercel`. Do not add an `AI_GATEWAY_API_KEY` input or a default.
     - The Action receives the key through the step `env` block from `${{ secrets.AI_GATEWAY_API_KEY }}`.
     - Pass the key value through the existing `mask` call (`core.setSecret`) used for the other provider keys. A missing key reports the same missing-credential failure, naming `AI_GATEWAY_API_KEY`.
     - _Requirements: 11.1, 11.2, 11.4, 11.5_
 
-  - [~] 15.2 Write Action tests
+  - [ ] 15.2 Write Action tests
     - `jev-provider: vercel` masks the key value. A missing key reports the same failure shape as the other providers and names `AI_GATEWAY_API_KEY`.
     - _Requirements: 11.4, 11.5_
 
-  - [~] 15.3 Rebuild the Action bundle
+  - [ ] 15.3 Rebuild the Action bundle
     - Run `npm run build:action` after the source changes and commit `action/dist/`.
     - _Requirements: 11.6_
 
 - [ ] 16. Documentation and steering
-  - [~] 16.1 Update `README.md`
+  - [ ] 16.1 Update `README.md`
     - List `vercel` among accepted `jev.provider` values and name `AI_GATEWAY_API_KEY` as its credential variable.
     - State that the key is a repository secret referenced only through `${{ secrets.* }}`.
     - Add a workflow example variant with `AI_GATEWAY_API_KEY` from `secrets` and `jev-provider: vercel`.
     - _Requirements: 10.1, 10.2, 11.3_
 
-  - [~] 16.2 Update `.env.example`
+  - [ ] 16.2 Update `.env.example`
     - Add an empty `AI_GATEWAY_API_KEY=` line.
     - _Requirements: 10.5, 12.6_
 
-  - [~] 16.3 Update steering
+  - [ ] 16.3 Update steering
     - `.kiro/steering/tech.md` and `.kiro/steering/jev-gateway-decision.md`: mention the Vercel provider, `AI_GATEWAY_API_KEY`, and the Pinned_Model. If task 5.3 added an ADR, link it.
     - _Requirements: 10.6, 12.6_
 
 - [ ] 17. Final verification
-  - [~] 17.1 Verify behavior left unchanged
+  - [ ] 17.1 Verify behavior left unchanged
     - Run `npm run typecheck` and `npm test` from the repository root.
     - Confirm `outcome/resolve.ts` and `jev/catalog.ts` are unchanged, the default provider is still `openrouter`, `openrouter` and `typesafe` behavior is unchanged, and `jev/architecture.test.ts` passes.
     - Confirm the code does not use `POST /v1/evaluate` or `providerOptions.gateway.models`, and that no API key value appears in any committed file (steering, hooks, MCP config, samples, documents).
     - _Requirements: 7.8, 8.5, 9.9, 12.1, 12.2, 12.3, 12.4, 12.5, 12.6_
 
-  - [~] 17.2 Final checkpoint - Ensure all tests pass
+  - [ ] 17.2 Final checkpoint - Ensure all tests pass
     - Ensure all tests pass, ask the user if questions arise.
 
 ## Notes
