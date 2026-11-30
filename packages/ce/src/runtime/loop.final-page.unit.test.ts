@@ -290,7 +290,7 @@ describe('final image page', () => {
 
   it('(f) does not reload when the last observation was never decided', async () => {
     const { result, fake } = await drive({
-      page: { urlAfterClick: LOOP_PAGE_AWAY },
+      page: { urlAfterClick: LOOP_PAGE_AWAY, progressOnClick: true },
       maxSteps: 2,
       script: [
         { choice: 0, score: 0.4 },

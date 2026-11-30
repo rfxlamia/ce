@@ -140,7 +140,7 @@ function p10Page(world: readonly P10Gen[]) {
     evaluate: async (fn: unknown) => {
       // The mask script embeds `contains`; the snapshot script does not.
       if (typeof fn === 'string' && fn.includes('const contains')) return [];
-      return current().elements.map(p10Snapshot);
+      return { elements: current().elements.map(p10Snapshot), texts: [`gen ${state.gen}`] };
     },
     screenshot: async (options?: { path?: string }) => {
       if (options?.path !== undefined) await writeFile(options.path, PNG);

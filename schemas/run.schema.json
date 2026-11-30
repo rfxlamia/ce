@@ -2109,7 +2109,8 @@
                     "give_up",
                     "max-steps",
                     "time-budget",
-                    "aborted"
+                    "aborted",
+                    "no-progress"
                   ]
                 },
                 "selectedClaim": {
@@ -4447,7 +4448,8 @@
                     "give_up",
                     "max-steps",
                     "time-budget",
-                    "aborted"
+                    "aborted",
+                    "no-progress"
                   ]
                 },
                 "selectedClaim": {

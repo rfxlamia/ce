@@ -272,4 +272,32 @@ describe('observe-decide-execute-loop Property 24: Loop_Result to RuntimeResult 
     expect(result.evidence.actions).toEqual([{ kind: 'goto', description: 'http://localhost:4000/a' }]);
     expect(result.evidence.firstObservationBlank).toBe(true);
   });
+
+  it('copies stopReason no-progress onto the capability trace', () => {
+    const observation: Observation = {
+      step: 0,
+      url: 'http://localhost:4000/',
+      title: 'T',
+      domDigest: 'd',
+      elements: [],
+      navigation: [],
+      screenshot: 'screenshots/0.png',
+    };
+    const result = mapLoopResultToRuntimeResult({
+      loopResult: {
+        finalState: 'not_reached',
+        observations: [observation],
+        steps: [{ observation, action: { kind: 'click', ref: 'e9' }, probabilities: {}, alternatives: [], executed: true }],
+        eventLog: [],
+        finalSignals: {},
+        stopReason: 'no-progress',
+        modelIds: [],
+      },
+      selectedClaim: { status: 'not_identified', text: 'x' },
+      change: { title: 'x', files: [], commits: [], claims: [], provenance: [] },
+      baseUrl: 'http://localhost:4000',
+      runDir: '/tmp/run',
+    });
+    expect(result.trace?.stopReason).toBe('no-progress');
+  });
 });

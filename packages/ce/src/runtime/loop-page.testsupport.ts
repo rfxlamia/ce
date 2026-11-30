@@ -11,6 +11,21 @@ export const LOOP_PAGE_START = 'http://t/a';
 export const LOOP_PAGE_AWAY = 'http://t/b';
 export const LOOP_PAGE_OFF_ORIGIN = 'http://evil.example/away';
 
+/**
+ * `page.evaluate` for a fake page. Answers the loop's full-page size probe and its
+ * filled-values probe, and returns `snapshot()` as the Observation for any other script.
+ * Fakes that need a page change per click put the click count in `texts`.
+ */
+export function snapshotEvaluate(
+  snapshot: () => { elements: readonly unknown[]; texts: readonly string[] },
+): (script: unknown) => Promise<unknown> {
+  return async (script) => {
+    if (typeof script === 'string' && script.includes('scrollHeight')) return [1280, 800];
+    if (typeof script === 'string' && script.includes('values.some')) return [];
+    return snapshot();
+  };
+}
+
 export type LoopPageGoto = 'succeed' | 'timeout' | 'off-origin' | 'abort';
 
 export interface LoopPageOptions {
@@ -18,8 +33,21 @@ export interface LoopPageOptions {
   startUrl?: string;
   /** Raw URL after the first click. Omit to stay on the start URL. */
   urlAfterClick?: string;
+  /** Nest the path with the click count on every click (`/a` → `/a/1` → `/a/1/2`). */
+  nestUrlOnClick?: boolean;
   /** A password textbox plus the button, so a fill can be recorded. */
   withField?: boolean;
+  /** Extra buttons after the primary one, in document order. */
+  extraButtons?: readonly string[];
+  /**
+   * Opt-in: a text block includes the click count so each click counts as
+   * progress (digest and locators stay stable).
+   */
+  progressOnClick?: boolean;
+  /** Throw Playwright `TimeoutError` from every click. */
+  timeoutEveryClick?: boolean;
+  /** After this many clicks (1-based), the primary button name changes so the digest differs. */
+  digestChangeOnClick?: number;
   /** What the replay `goto` does. Default `succeed`. */
   goto?: LoopPageGoto;
   /** After a successful reload, the button name changes so the digest differs. */
@@ -41,19 +69,21 @@ export interface LoopPage {
   screenshotPaths: string[];
   /** `page.url()` at each screenshot. */
   screenshotUrls: string[];
+  /** Completed clicks (timeouts still count). */
+  clicks: () => number;
 }
 
 const BUTTON = 'Latest CE report';
 
-function button(name: string): ActionableElementSnapshot {
+function button(name: string, index = 1, id = 'latest'): ActionableElementSnapshot {
   return {
     tag: 'button',
     role: 'button',
     name,
     visible: true,
     enabled: true,
-    cssPath: 'html > body > button:nth-of-type(1)',
-    id: 'latest',
+    cssPath: `html > body > button:nth-of-type(${index})`,
+    id,
     idUnique: true,
   };
 }
@@ -94,16 +124,34 @@ export function loopPage(options: LoopPageOptions = {}): LoopPage {
   let gotoAttempted = false;
   let reloaded = false;
 
-  const elements = (): ActionableElementSnapshot[] => {
-    const name = reloaded && options.digestMismatch === true ? 'Drifted heading' : BUTTON;
-    return options.withField === true ? [passwordField(), button(name)] : [button(name)];
+  const primaryName = (): string => {
+    if (reloaded && options.digestMismatch === true) return 'Drifted heading';
+    if (options.digestChangeOnClick !== undefined && clicks >= options.digestChangeOnClick) return 'Changed heading';
+    return BUTTON;
   };
+
+  const elements = (): ActionableElementSnapshot[] => {
+    const extras = (options.extraButtons ?? []).map((name, i) => button(name, i + 2, `extra-${i + 1}`));
+    const primary = button(primaryName());
+    return options.withField === true ? [passwordField(), primary, ...extras] : [primary, ...extras];
+  };
+
+  const texts = (): string[] => (options.progressOnClick === true ? [`clicks ${clicks}`] : []);
 
   const locator = {
     count: async () => (gotoAttempted && options.locatorMissAfterGoto === true ? 0 : 1),
     click: async () => {
       clicks += 1;
-      if (clicks === 1 && options.urlAfterClick !== undefined) urlNow = options.urlAfterClick;
+      if (options.timeoutEveryClick === true) {
+        const error = new Error('click timed out');
+        error.name = 'TimeoutError';
+        throw error;
+      }
+      if (options.nestUrlOnClick === true) {
+        urlNow = `${urlNow.replace(/\/$/, '')}/${clicks}`;
+      } else if (clicks === 1 && options.urlAfterClick !== undefined) {
+        urlNow = options.urlAfterClick;
+      }
       if (options.abortOnClick !== undefined && clicks === options.abortOnClick.at) {
         options.abortOnClick.controller.abort();
         await new Promise((resolve) => setTimeout(resolve, 0));
@@ -167,11 +215,7 @@ export function loopPage(options: LoopPageOptions = {}): LoopPage {
       reloaded = true;
       return null;
     },
-    evaluate: async (script: unknown) => {
-      if (typeof script === 'string' && script.includes('scrollHeight')) return [1280, 800];
-      if (typeof script === 'string' && script.includes('values.some')) return [];
-      return { elements: elements(), texts: [] };
-    },
+    evaluate: snapshotEvaluate(() => ({ elements: elements(), texts: texts() })),
     screenshot: async (opts?: PlaywrightScreenshotOptions) => {
       const file = opts?.path ?? '';
       trace.push(`screenshot:${path.basename(file)}`);
@@ -200,5 +244,12 @@ export function loopPage(options: LoopPageOptions = {}): LoopPage {
     isClosed: () => false,
   };
 
-  return { page: page as unknown as PlaywrightPage, gotos, trace, screenshotPaths, screenshotUrls };
+  return {
+    page: page as unknown as PlaywrightPage,
+    gotos,
+    trace,
+    screenshotPaths,
+    screenshotUrls,
+    clicks: () => clicks,
+  };
 }

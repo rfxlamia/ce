@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import type { AskOptions, JevGateway, Jev_Response } from '../jev/gateway.js';
 import type { Jev_Request } from '../jev/types.js';
 import { GatewayTestSupport, type FinalImageAnswer } from './gateway.testsupport.js';
+import { snapshotEvaluate } from './loop-page.testsupport.js';
 import { runLoop, type StopReason } from './loop.js';
 import type { ActionableElementSnapshot } from './observe.js';
 import type { PlaywrightPage } from './playwright-types.js';
@@ -32,9 +33,12 @@ const resSnapshots: ActionableElementSnapshot[] = [
 
 /** `locatorCount` 0 makes every Executor locator check fail (a give-up, not a throw). */
 function resFakePage(locatorCount: number): PlaywrightPage {
+  let clicks = 0;
   const locator = {
     count: async () => locatorCount,
-    click: async () => undefined,
+    click: async () => {
+      clicks += 1;
+    },
     fill: async () => undefined,
     isVisible: async () => true,
     isEnabled: async () => true,
@@ -46,7 +50,7 @@ function resFakePage(locatorCount: number): PlaywrightPage {
     title: async () => 'Result',
     locator: () => locator,
     goto: async () => undefined,
-    evaluate: async () => resSnapshots,
+    evaluate: snapshotEvaluate(() => ({ elements: resSnapshots, texts: [`click ${clicks}`] })),
     screenshot: async (options?: { path?: string }) => {
       const bytes = new Uint8Array([137, 80, 78, 71]);
       if (options?.path !== undefined) await writeFile(options.path, bytes);

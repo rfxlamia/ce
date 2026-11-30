@@ -27,7 +27,13 @@ import {
   takeScreenshot,
   waitForSettle,
 } from './capture.js';
-import { FINAL_SCREENSHOT_MAX_HEIGHT, REACHED_THRESHOLD, SETTLE_TIMEOUT_MS, loopDeadlineMs } from './constants.js';
+import {
+  FINAL_SCREENSHOT_MAX_HEIGHT,
+  NO_PROGRESS_REPEAT_LIMIT,
+  REACHED_THRESHOLD,
+  SETTLE_TIMEOUT_MS,
+  loopDeadlineMs,
+} from './constants.js';
 import {
   buildDecisionRequest,
   buildOptions,
@@ -40,7 +46,7 @@ import { execute, isSameOrigin, withOriginGuard } from './execute.js';
 import { computeDomDigest, createRedactor, observe, type Observation } from './observe.js';
 import type { PlaywrightPage } from './playwright-types.js';
 
-export type StopReason = 'done' | 'reached' | 'give_up' | 'max-steps' | 'time-budget' | 'aborted';
+export type StopReason = 'done' | 'reached' | 'give_up' | 'max-steps' | 'time-budget' | 'aborted' | 'no-progress';
 
 export interface StepAlternative {
   /** Option index as a string, `done` or `give_up`. */
@@ -222,6 +228,33 @@ function readBox(response: Jev_Response, name: string): SubjectBox | undefined {
   return { x: l as number, y: t as number, width: (r as number) - (l as number), height: (b as number) - (t as number) };
 }
 
+/**
+ * True when two Observations show the same actionable elements and the same page text.
+ * URL and title are ignored. Missing `textBlocks` compares as `[]`.
+ */
+export function samePageContent(
+  a: Pick<Observation, 'domDigest' | 'textBlocks'>,
+  b: Pick<Observation, 'domDigest' | 'textBlocks'>,
+): boolean {
+  const left = a.textBlocks ?? [];
+  const right = b.textBlocks ?? [];
+  if (a.domDigest !== b.domDigest || left.length !== right.length) return false;
+  for (let i = 0; i < left.length; i += 1) {
+    if (left[i] !== right[i]) return false;
+  }
+  return true;
+}
+
+/** Stable key of a counted action, taken from the Observation the action was decided on. */
+function noProgressKey(action: DecidedAction, observation: Observation): string | undefined {
+  if (action.kind === 'click') {
+    const element = observation.elements.find((e) => e.ref === action.ref);
+    return element === undefined ? undefined : `click:${element.locator}`;
+  }
+  if (action.kind === 'goto') return `goto:${action.url}`;
+  return undefined;
+}
+
 function describeAction(action: DecidedAction, options: readonly Option[]): string {
   switch (action.kind) {
     case 'click':
@@ -281,6 +314,7 @@ export async function runLoop(input: RunLoopInput): Promise<LoopResult> {
     if (typeof model === 'string' && model !== '' && !modelIds.includes(model)) modelIds.push(model);
   };
   const filledFieldLocators = new Set<string>();
+  const noProgressCounts = new Map<string, number>();
   const routeUrls = resolveRoutes(routes, targetOrigin);
   let currentStep = 0;
   let lastDomText: number | undefined;
@@ -732,6 +766,15 @@ export async function runLoop(input: RunLoopInput): Promise<LoopResult> {
       } catch (cause) {
         throw fail(cause);
       }
+      let noProgressHit = false;
+      if (outcome !== 'timeout') {
+        const key = noProgressKey(action, previous);
+        if (key !== undefined && samePageContent(previous, raw)) {
+          const hits = (noProgressCounts.get(key) ?? 0) + 1;
+          noProgressCounts.set(key, hits);
+          if (hits >= NO_PROGRESS_REPEAT_LIMIT) noProgressHit = true;
+        }
+      }
       const changed = raw.domDigest !== previous.domDigest || raw.url !== previous.url;
       const next: Observation = { ...raw, navigation: withRoutes(raw.navigation), screenshot: lastScreenshot };
       if (outcome !== 'timeout' && changed) {
@@ -744,6 +787,7 @@ export async function runLoop(input: RunLoopInput): Promise<LoopResult> {
       observations.push(publish(next));
       observation = next;
       currentStep = nextStep;
+      if (noProgressHit) return await finish('no-progress');
     }
   } finally {
     clearTimeout(deadlineTimer);

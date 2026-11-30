@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import type { AskOptions, JevGateway, Jev_Response } from '../jev/gateway.js';
 import type { Jev_Request } from '../jev/types.js';
 import { GatewayTestSupport } from './gateway.testsupport.js';
+import { snapshotEvaluate } from './loop-page.testsupport.js';
 import { runLoop } from './loop.js';
 import type { ActionableElementSnapshot } from './observe.js';
 import type { PlaywrightPage } from './playwright-types.js';
@@ -44,7 +45,7 @@ function termFakePage(counters: { clicks: number; fills: number; gotos: number }
     goto: async () => {
       counters.gotos += 1;
     },
-    evaluate: async () => termSnapshots,
+    evaluate: snapshotEvaluate(() => ({ elements: termSnapshots, texts: [`click ${counters.clicks}`] })),
     screenshot: async (options?: { path?: string }) => {
       const bytes = new Uint8Array([137, 80, 78, 71]);
       if (options?.path !== undefined) await writeFile(options.path, bytes);

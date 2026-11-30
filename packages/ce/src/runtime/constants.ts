@@ -8,6 +8,9 @@ export { MAX_NEXT_ACTION_OPTIONS } from '../jev/catalog.js';
 /** State_Reached_DOM probability that counts as "reached". Not configurable in v0. */
 export const REACHED_THRESHOLD = 0.7;
 
+/** Repeated no-progress executions of the same action that stop the loop. Not configurable. */
+export const NO_PROGRESS_REPEAT_LIMIT = 2;
+
 /**
  * Tallest final screenshot, in CSS pixels. The final screenshot covers the full page so a
  * Subject below the fold is visible to the Final_Image_Request (issue #64); a taller page is

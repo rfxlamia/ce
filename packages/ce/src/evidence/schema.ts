@@ -34,7 +34,7 @@ const RESOLVE_REASONS = [
   'target-blank',
   'evidence-incomplete',
 ] as const;
-const STOP_REASONS = ['done', 'reached', 'give_up', 'max-steps', 'time-budget', 'aborted'] as const;
+const STOP_REASONS = ['done', 'reached', 'give_up', 'max-steps', 'time-budget', 'aborted', 'no-progress'] as const;
 const SURFACES = [
   'browser_ui',
   'http_api',

@@ -8,6 +8,7 @@ import type { AskOptions, JevGateway, Jev_Response } from '../jev/gateway.js';
 import type { Jev_Request } from '../jev/types.js';
 import { REACHED_THRESHOLD } from './constants.js';
 import { GatewayTestSupport } from './gateway.testsupport.js';
+import { snapshotEvaluate } from './loop-page.testsupport.js';
 import { runLoop, type LoopResult } from './loop.js';
 import type { ActionableElementSnapshot } from './observe.js';
 import type { PlaywrightPage } from './playwright-types.js';
@@ -25,9 +26,12 @@ const fsSnapshots: ActionableElementSnapshot[] = [
 ];
 
 function fsFakePage(texts?: readonly string[]): PlaywrightPage {
+  let clicks = 0;
   const locator = {
     count: async () => 1,
-    click: async () => undefined,
+    click: async () => {
+      clicks += 1;
+    },
     fill: async () => undefined,
     isVisible: async () => true,
     isEnabled: async () => true,
@@ -39,8 +43,12 @@ function fsFakePage(texts?: readonly string[]): PlaywrightPage {
     title: async () => 'Final state',
     locator: () => locator,
     goto: async () => undefined,
-    // Legacy callers return the element array. A texts option returns the page-script shape.
-    evaluate: async () => (texts === undefined ? fsSnapshots : { elements: fsSnapshots, texts: [...texts] }),
+    // The click count in `texts` makes each click a page change, so no run stops on no-progress.
+    evaluate: snapshotEvaluate(() => {
+      const progress = [`click ${clicks}`];
+      if (texts === undefined) return { elements: fsSnapshots, texts: progress };
+      return { elements: fsSnapshots, texts: [...texts, ...progress] };
+    }),
     screenshot: async (options?: { path?: string }) => {
       const bytes = new Uint8Array([137, 80, 78, 71]);
       if (options?.path !== undefined) await writeFile(options.path, bytes);
