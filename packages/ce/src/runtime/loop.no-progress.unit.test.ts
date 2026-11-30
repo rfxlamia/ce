@@ -108,11 +108,22 @@ describe('runLoop no-progress stop', () => {
       routes?: readonly string[];
       fixtures?: Readonly<Record<string, string>>;
       finalImage?: FinalImageAnswer;
+      /** Receives each Jev request, serialized, in call order. */
+      requests?: string[];
     },
   ): Promise<{ result: LoopResult; fake: LoopPage; gateway: GatewayTestSupport }> => {
     const fake = loopPage(options.page);
+    const scripted = gatewayFor(options.script);
     const gateway = new GatewayTestSupport({
-      inner: gatewayFor(options.script),
+      inner:
+        options.requests === undefined
+          ? scripted
+          : {
+              async ask(request, askOptions) {
+                options.requests!.push(JSON.stringify(request));
+                return scripted.ask(request, askOptions);
+              },
+            },
       ...(options.finalImage === undefined ? {} : { finalImage: options.finalImage }),
     });
     const result = await runLoop({
@@ -217,6 +228,39 @@ describe('runLoop no-progress stop', () => {
     expect(executedClicks(result)).toBe(2);
   });
 
+  describe('step changed decision (issue #76)', () => {
+    const clickThenDone: readonly ScriptedDecision[] = [
+      { choice: 0, score: 0.1 },
+      { choice: 'done', score: 0.1 },
+    ];
+    /** The result label of step 0 in the history Jev sees in its second decision request. */
+    const stepZeroResult = (requests: readonly string[]): string | undefined =>
+      /step 0: click .*? -> (changed|unchanged)/.exec(requests[1] ?? '')?.[1];
+    it('records changed and takes a step screenshot when only the text changes', async () => {
+      const requests: string[] = [];
+      const { fake } = await drive({ page: { progressOnClick: true }, script: clickThenDone, requests });
+      expect(stepZeroResult(requests)).toBe('changed');
+      expect(fake.screenshotPaths.some((p) => p.endsWith('step-1.png'))).toBe(true);
+    });
+    it('keeps unchanged and takes no step screenshot when nothing visible changes', async () => {
+      const requests: string[] = [];
+      const { fake } = await drive({ script: clickThenDone, requests });
+      expect(stepZeroResult(requests)).toBe('unchanged');
+      expect(fake.screenshotPaths.some((p) => p.endsWith('step-1.png'))).toBe(false);
+    });
+    it('still records changed when only the URL differs', async () => {
+      const requests: string[] = [];
+      const { result } = await drive({
+        page: { urlAfterClick: 'http://t/a/next' },
+        script: clickThenDone,
+        requests,
+      });
+      const [before, after] = result.observations;
+      expect(after!.url).not.toBe(before!.url);
+      expect(samePageContent(before!, after!)).toBe(true);
+      expect(stepZeroResult(requests)).toBe('changed');
+    });
+  });
   it('prefers no-progress when the second hit is also the maxSteps-th action', async () => {
     const { result } = await drive({
       maxSteps: 2,

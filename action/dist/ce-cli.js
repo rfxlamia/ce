@@ -39979,7 +39979,7 @@ async function runLoop(input2) {
           if (hits >= NO_PROGRESS_REPEAT_LIMIT) noProgressHit = true;
         }
       }
-      const changed = raw.domDigest !== previous.domDigest || raw.url !== previous.url;
+      const changed = raw.url !== previous.url || !samePageContent(previous, raw);
       const next = { ...raw, navigation: withRoutes(raw.navigation), screenshot: lastScreenshot };
       if (outcome !== "timeout" && changed) {
         lastScreenshot = await shoot(nextStep);
