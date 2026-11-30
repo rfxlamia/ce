@@ -15,6 +15,7 @@ const STOP_REASON_MEANING: Readonly<Record<StopReason, string>> = {
   'max-steps': 'The step budget ended the loop before the state was reached.',
   'time-budget': 'The time budget ended the loop before the state was reached.',
   aborted: 'The run was aborted before the loop could finish.',
+  'no-progress': 'The loop stopped because the same action changed nothing on the page twice.',
 };
 
 /** One-sentence meaning of a stop reason. Unknown values get a neutral sentence. */

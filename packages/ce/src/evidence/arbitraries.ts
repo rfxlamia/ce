@@ -248,7 +248,7 @@ const finalPage = fc.record({
 
 const runtime = fc.record(
   {
-    stopReason: fc.constantFrom('done', 'reached', 'give_up', 'max-steps', 'time-budget', 'aborted'),
+    stopReason: fc.constantFrom('done', 'reached', 'give_up', 'max-steps', 'time-budget', 'aborted', 'no-progress'),
     selectedClaim,
     finalPage,
   },
@@ -431,7 +431,7 @@ export const runtimeTraceArb: fc.Arbitrary<RuntimeTrace> = optionalKeys(
     finalImageError: text,
     finalBox: fc.record({ x: num, y: num, width: num, height: num }),
     finalSignals: optionalKeys({ stateReachedDom: prob, stateReached: prob }, []),
-    stopReason: fc.constantFrom('done', 'reached', 'give_up', 'max-steps', 'time-budget', 'aborted'),
+    stopReason: fc.constantFrom('done', 'reached', 'give_up', 'max-steps', 'time-budget', 'aborted', 'no-progress'),
     modelIds: fc.array(text, { maxLength: 3 }),
     finalPage,
   },

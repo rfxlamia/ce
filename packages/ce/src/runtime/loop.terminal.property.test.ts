@@ -44,7 +44,11 @@ function termFakePage(counters: { clicks: number; fills: number; gotos: number }
     goto: async () => {
       counters.gotos += 1;
     },
-    evaluate: async () => termSnapshots,
+    evaluate: async (script: unknown) => {
+      if (typeof script === 'string' && script.includes('scrollHeight')) return [1280, 800];
+      if (typeof script === 'string' && script.includes('values.some')) return [];
+      return { elements: termSnapshots, texts: [`click ${counters.clicks}`] };
+    },
     screenshot: async (options?: { path?: string }) => {
       const bytes = new Uint8Array([137, 80, 78, 71]);
       if (options?.path !== undefined) await writeFile(options.path, bytes);

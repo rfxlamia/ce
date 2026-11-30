@@ -1,7 +1,9 @@
 // Static facts about the Run_Schema (Requirements 2.9, 3.11, 3.12, 7.7).
+import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { ConfigSchema } from '../config/schema.js';
+import { evidencedRunRecordArb } from './arbitraries.js';
 import { RunRecordSchema } from './schema.js';
 
 const variants = RunRecordSchema.options;
@@ -108,7 +110,7 @@ describe('Run_Schema static facts', () => {
     expect(error.shape.fields).toBeInstanceOf(z.ZodArray);
   });
 
-  it('defines runtime.stopReason as the six stop reasons (3.12)', () => {
+  it('defines runtime.stopReason as the seven stop reasons (3.12)', () => {
     const errorVariant = variants.find(
       (v) => [...((v.shape as Shape).outcome as unknown as z.ZodLiteral<string>).values][0] === 'ERROR',
     )!;
@@ -116,7 +118,16 @@ describe('Run_Schema static facts', () => {
       z.ZodObject<Shape>
     >;
     expect(enumValues(runtime.unwrap().shape.stopReason!)).toEqual(
-      ['aborted', 'done', 'give_up', 'max-steps', 'reached', 'time-budget'],
+      ['aborted', 'done', 'give_up', 'max-steps', 'no-progress', 'reached', 'time-budget'],
     );
+  });
+
+  it('accepts a run record with stopReason no-progress', () => {
+    const [record] = fc.sample(evidencedRunRecordArb, { numRuns: 1, seed: 66 });
+    const parsed = JSON.parse(JSON.stringify(record)) as Record<string, unknown>;
+    parsed.schemaVersion = '3';
+    const runtime = parsed.runtime as Record<string, unknown>;
+    parsed.runtime = { ...runtime, stopReason: 'no-progress' };
+    expect(RunRecordSchema.safeParse(parsed).success).toBe(true);
   });
 });

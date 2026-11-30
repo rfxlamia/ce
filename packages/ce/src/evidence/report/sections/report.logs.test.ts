@@ -24,6 +24,7 @@ const REASONS: ReadonlyArray<[StopReason, RegExp]> = [
   ['max-steps', /step budget/],
   ['time-budget', /time budget/],
   ['aborted', /aborted/],
+  ['no-progress', /same action changed nothing on the page twice/],
 ];
 
 describe('stopReasonMeaning (8.2)', () => {

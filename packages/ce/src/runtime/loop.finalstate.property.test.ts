@@ -25,9 +25,12 @@ const fsSnapshots: ActionableElementSnapshot[] = [
 ];
 
 function fsFakePage(texts?: readonly string[]): PlaywrightPage {
+  let clicks = 0;
   const locator = {
     count: async () => 1,
-    click: async () => undefined,
+    click: async () => {
+      clicks += 1;
+    },
     fill: async () => undefined,
     isVisible: async () => true,
     isEnabled: async () => true,
@@ -40,7 +43,13 @@ function fsFakePage(texts?: readonly string[]): PlaywrightPage {
     locator: () => locator,
     goto: async () => undefined,
     // Legacy callers return the element array. A texts option returns the page-script shape.
-    evaluate: async () => (texts === undefined ? fsSnapshots : { elements: fsSnapshots, texts: [...texts] }),
+    evaluate: async (script: unknown) => {
+      if (typeof script === 'string' && script.includes('scrollHeight')) return [1280, 800];
+      if (typeof script === 'string' && script.includes('values.some')) return [];
+      const progress = [`click ${clicks}`];
+      if (texts === undefined) return { elements: fsSnapshots, texts: progress };
+      return { elements: fsSnapshots, texts: [...texts, ...progress] };
+    },
     screenshot: async (options?: { path?: string }) => {
       const bytes = new Uint8Array([137, 80, 78, 71]);
       if (options?.path !== undefined) await writeFile(options.path, bytes);

@@ -48,7 +48,11 @@ function makeBudgetPage(): BudgetPage {
     title: async () => 'Budget page',
     locator: () => locator,
     goto: async () => undefined,
-    evaluate: async () => BUDGET_SNAPSHOTS,
+    evaluate: async (script: unknown) => {
+      if (typeof script === 'string' && script.includes('scrollHeight')) return [1280, 800];
+      if (typeof script === 'string' && script.includes('values.some')) return [];
+      return { elements: BUDGET_SNAPSHOTS, texts: [`click ${clicks}`] };
+    },
     screenshot: async (options?: { path?: string }) => {
       if (options?.path !== undefined) await writeFile(options.path, PNG_BYTES);
       return PNG_BYTES;

@@ -19,7 +19,7 @@ export interface RuntimeTraceEvent {
 }
 
 /** Mirrors `StopReason` in runtime/loop.ts. */
-export type StopReason = 'done' | 'reached' | 'give_up' | 'max-steps' | 'time-budget' | 'aborted';
+export type StopReason = 'done' | 'reached' | 'give_up' | 'max-steps' | 'time-budget' | 'aborted' | 'no-progress';
 
 export interface RuntimeTrace {
   steps: RuntimeTraceStep[];

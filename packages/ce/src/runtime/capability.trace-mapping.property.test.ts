@@ -19,6 +19,7 @@ const stopReasonArb: fc.Arbitrary<StopReason> = fc.constantFrom(
   'max-steps',
   'time-budget',
   'aborted',
+  'no-progress',
 );
 
 const elementArb = (index: number, fixtures: readonly string[]): fc.Arbitrary<ObservedElement> =>

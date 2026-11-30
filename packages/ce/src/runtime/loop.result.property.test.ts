@@ -32,9 +32,12 @@ const resSnapshots: ActionableElementSnapshot[] = [
 
 /** `locatorCount` 0 makes every Executor locator check fail (a give-up, not a throw). */
 function resFakePage(locatorCount: number): PlaywrightPage {
+  let clicks = 0;
   const locator = {
     count: async () => locatorCount,
-    click: async () => undefined,
+    click: async () => {
+      clicks += 1;
+    },
     fill: async () => undefined,
     isVisible: async () => true,
     isEnabled: async () => true,
@@ -46,7 +49,11 @@ function resFakePage(locatorCount: number): PlaywrightPage {
     title: async () => 'Result',
     locator: () => locator,
     goto: async () => undefined,
-    evaluate: async () => resSnapshots,
+    evaluate: async (script: unknown) => {
+      if (typeof script === 'string' && script.includes('scrollHeight')) return [1280, 800];
+      if (typeof script === 'string' && script.includes('values.some')) return [];
+      return { elements: resSnapshots, texts: [`click ${clicks}`] };
+    },
     screenshot: async (options?: { path?: string }) => {
       const bytes = new Uint8Array([137, 80, 78, 71]);
       if (options?.path !== undefined) await writeFile(options.path, bytes);

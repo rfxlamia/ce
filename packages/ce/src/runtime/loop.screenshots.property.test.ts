@@ -42,16 +42,23 @@ function screenshotsFakePage(plan: readonly boolean[]): { page: PlaywrightPage; 
     title: async () => 'Fake',
     locator: () => locator,
     goto: async () => undefined,
-    evaluate: (async () => [
-      {
-        tag: 'button',
-        role: 'button',
-        name: `Toggle ${version}`,
-        visible: true,
-        enabled: true,
-        cssPath: 'body > button',
-      },
-    ]) as unknown as PlaywrightPage['evaluate'],
+    evaluate: (async (script: unknown) => {
+      if (typeof script === 'string' && script.includes('scrollHeight')) return [1280, 800];
+      if (typeof script === 'string' && script.includes('values.some')) return [];
+      return {
+        elements: [
+          {
+            tag: 'button',
+            role: 'button',
+            name: `Toggle ${version}`,
+            visible: true,
+            enabled: true,
+            cssPath: 'body > button',
+          },
+        ],
+        texts: [`click ${clicks}`],
+      };
+    }) as unknown as PlaywrightPage['evaluate'],
     screenshot: async (options) => {
       if (options?.path !== undefined) await writeFile(options.path, SCREENSHOTS_PNG);
       return SCREENSHOTS_PNG;
