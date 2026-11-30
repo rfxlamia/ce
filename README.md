@@ -261,6 +261,50 @@ The heading is `Claim` or `Claims`, ignoring case, at level 1 to 4, with an opti
 - **`artifact-name`**: when set, it must be unique per step in the job.
   Leave it empty to get a unique name automatically.
 
+### Optional: run CE under your own bot identity
+
+By default the CE comment and the `ce-evidence` pushes come from
+`github-actions[bot]`. To show them under your own bot name and avatar, create
+a GitHub App and pass a short-lived installation token to `token`. CE runs no
+server and needs no webhook; the App is only an identity.
+
+1. Create a GitHub App in your account settings (Developer settings → GitHub
+   Apps). Turn the webhook off. Give it the repository permissions Contents
+   (read and write) and Pull requests (read and write); Metadata (read) is
+   added automatically. Nothing else.
+2. Generate a private key (Credentials → Key pairs) and install the App on the
+   repositories that run CE.
+3. In each repository, add the App's Client ID as the variable
+   `CE_APP_CLIENT_ID` and the full private key file as the secret
+   `CE_APP_PRIVATE_KEY`. Keep the key in secrets only.
+4. Mint the token in the job and pass it with the matching comment author:
+
+```yaml
+- uses: actions/create-github-app-token@v3
+  id: app
+  with:
+    client-id: ${{ vars.CE_APP_CLIENT_ID }}
+    private-key: ${{ secrets.CE_APP_PRIVATE_KEY }}
+    permission-contents: write
+    permission-pull-requests: write
+- uses: rfxlamia/ce@v0
+  env:
+    OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+  with:
+    publish: branch
+    token: ${{ steps.app.outputs.token }}
+    comment-author: ${{ steps.app.outputs.app-slug }}[bot]
+```
+
+Set `comment-author` to `<app-slug>[bot]`; otherwise CE does not find its
+earlier comment and posts a new one on each run. Switching identity on an open
+pull request leaves the old `github-actions[bot]` comment in place, and CE
+starts a new comment. The token-minting action masks the token and revokes it
+when the job ends. Fork pull requests get no secrets, so they cannot mint a
+token either. A push made with an App token can start workflows, so keep the
+`ce-evidence` branch out of your other workflows' triggers (see
+[Publishing screenshots](#publishing-screenshots-publish-branch)).
+
 ### Publishing screenshots (`publish: branch`)
 
 `publish` takes `none` (the default) or `branch`. In `ce.yml` the key is

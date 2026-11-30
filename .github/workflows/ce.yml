@@ -131,12 +131,31 @@ jobs:
         if: env.HAS_KEY == 'true'
         run: npm ci
 
+      # Optional bot identity (#48): with the App configured, CE comments and
+      # evidence pushes come from continuous-evidence[bot]. Without
+      # CE_APP_CLIENT_ID this step is skipped and CE uses the workflow token.
+      # The token is scoped to this repository, masked, and revoked when the
+      # job ends.
+      - name: Mint App token
+        id: app
+        if: env.HAS_KEY == 'true' && vars.CE_APP_CLIENT_ID != ''
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.CE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.CE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
       - name: Run CE
         if: env.HAS_KEY == 'true'
         uses: ./
         env:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
         with:
+          # Empty when the App step was skipped: CE then falls back to the
+          # workflow token and the github-actions[bot] comment author.
+          token: ${{ steps.app.outputs.token }}
+          comment-author: ${{ steps.app.outputs.app-slug && format('{0}[bot]', steps.app.outputs.app-slug) || '' }}
           publish: branch
           # Vite's dev server (`npm run dev` in examples/demo-app) defaults to
           # port 5173 and serves `/`. Bind to 127.0.0.1 so the URL does not
@@ -211,12 +230,31 @@ jobs:
         if: env.HAS_KEY == 'true'
         run: bash apps/site/scripts/write-evidence-placeholder.sh apps/site/dist/evidence/latest
 
+      # Optional bot identity (#48): with the App configured, CE comments and
+      # evidence pushes come from continuous-evidence[bot]. Without
+      # CE_APP_CLIENT_ID this step is skipped and CE uses the workflow token.
+      # The token is scoped to this repository, masked, and revoked when the
+      # job ends.
+      - name: Mint App token
+        id: app
+        if: env.HAS_KEY == 'true' && vars.CE_APP_CLIENT_ID != '' && github.event_name == 'pull_request'
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.CE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.CE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
       - name: Run CE
         if: env.HAS_KEY == 'true'
         uses: ./
         env:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
         with:
+          # Empty when the App step was skipped: CE then falls back to the
+          # workflow token and the github-actions[bot] comment author.
+          token: ${{ steps.app.outputs.token }}
+          comment-author: ${{ steps.app.outputs.app-slug && format('{0}[bot]', steps.app.outputs.app-slug) || '' }}
           # vite.config.ts sets base /ce/ only for `build`; `vite preview` runs
           # as `serve` and would use base /, so /ce/assets/* would 404 and the
           # page would stay blank. Pass the base explicitly.
