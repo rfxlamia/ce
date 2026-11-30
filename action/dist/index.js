@@ -98769,6 +98769,7 @@ var RESOLVE_REASONS = [
   "surface-unsupported",
   "evidence-collected",
   "no-observation",
+  "target-blank",
   "evidence-incomplete"
 ];
 var STOP_REASONS = ["done", "reached", "give_up", "max-steps", "time-budget", "aborted"];

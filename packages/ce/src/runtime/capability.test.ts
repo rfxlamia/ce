@@ -14,12 +14,13 @@ import { run } from '../run/pipeline.js';
 import type { RuntimeHookInput } from '../run/types.js';
 import {
   createBrowserCapability,
+  mapLoopResultToRuntimeResult,
   selectClaim,
   type BrowserLike,
 } from './capability.js';
 import { GatewayTestSupport } from './gateway.testsupport.js';
 import type { LoopResult } from './loop.js';
-import type { ActionableElementSnapshot } from './observe.js';
+import type { ActionableElementSnapshot, Observation, ObservedElement } from './observe.js';
 import type { PlaywrightPage } from './playwright-types.js';
 import { JEV_IMAGE_MAX_SIDE } from '../jev/limits.js';
 import { pngHeader } from '../jev/limits.testsupport.js';
@@ -373,6 +374,62 @@ describe('createBrowserCapability', () => {
       expect(state).toContain('[redacted]');
       expect(state).not.toContain('hunter2');
     }
+  });
+});
+
+describe('mapLoopResultToRuntimeResult firstObservationBlank', () => {
+  const element: ObservedElement = {
+    ref: 'e1',
+    role: 'button',
+    name: 'Go',
+    locator: 'css=#e1',
+    visible: true,
+    enabled: true,
+    fixtureKeys: [],
+  };
+
+  function observation(step: number, elements: ObservedElement[]): Observation {
+    return {
+      step,
+      url: `${BASE_URL}/`,
+      title: 'T',
+      domDigest: `d${step}`,
+      elements,
+      navigation: [],
+      screenshot: `screenshots/${step}.png`,
+    };
+  }
+
+  function map(observations: Observation[]) {
+    const [first] = observations;
+    return mapLoopResultToRuntimeResult({
+      loopResult: {
+        finalState: 'not_reached',
+        observations,
+        steps:
+          first === undefined
+            ? []
+            : [{ observation: first, action: { kind: 'done' }, probabilities: {}, alternatives: [] }],
+        eventLog: [],
+        finalSignals: {},
+        stopReason: 'done',
+        modelIds: [],
+      },
+      selectedClaim: { status: 'not_identified', text: 'x' },
+      change: { title: 'x', files: [], commits: [], claims: [], provenance: [] },
+      baseUrl: BASE_URL,
+      runDir: '/tmp/run',
+    });
+  }
+
+  it('sets firstObservationBlank when step 0 is blank', () => {
+    const result = map([observation(0, [])]);
+    expect(result.evidence.firstObservationBlank).toBe(true);
+  });
+
+  it('omits the key when only a later step is blank', () => {
+    const result = map([observation(0, [element]), observation(1, [])]);
+    expect(result.evidence).not.toHaveProperty('firstObservationBlank');
   });
 });
 

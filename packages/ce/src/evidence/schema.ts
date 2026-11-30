@@ -31,6 +31,7 @@ const RESOLVE_REASONS = [
   'surface-unsupported',
   'evidence-collected',
   'no-observation',
+  'target-blank',
   'evidence-incomplete',
 ] as const;
 const STOP_REASONS = ['done', 'reached', 'give_up', 'max-steps', 'time-budget', 'aborted'] as const;

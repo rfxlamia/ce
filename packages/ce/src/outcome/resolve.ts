@@ -1,5 +1,5 @@
 // The single place where CE decides the execution outcome (SPEC 7.1).
-// Seven ordered early returns (Decision D3). Pure, total, no mutation.
+// Eight ordered early returns (Decision D3 plus target-blank). Pure, total, no mutation.
 // Reads only error.stage, assessment.required, assessment.surface and runtime.
 
 import type { Surface } from '../assessment/index.js';
@@ -43,12 +43,17 @@ export function resolveOutcome(input: ResolveInput): Resolution {
     return { outcome: 'ERROR', reason: 'no-observation', surface: assessment.surface };
   }
 
-  // 6. Observed, but the SPEC 7.2 minimum evidence is missing.
+  // 6. The first Observation (step 0) was blank: no elements and no non-blank text.
+  if (runtime.evidence.firstObservationBlank === true) {
+    return { outcome: 'ERROR', reason: 'target-blank', surface: assessment.surface };
+  }
+
+  // 7. Observed, but the SPEC 7.2 minimum evidence is missing.
   if (!satisfiesMinimumEvidence(runtime.evidence)) {
     return { outcome: 'ERROR', reason: 'evidence-incomplete', surface: assessment.surface };
   }
 
-  // 7. Evidence collected.
+  // 8. Evidence collected.
   return {
     outcome: 'EVIDENCED',
     reason: 'evidence-collected',

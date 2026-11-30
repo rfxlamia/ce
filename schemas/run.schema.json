@@ -30,6 +30,7 @@
             "surface-unsupported",
             "evidence-collected",
             "no-observation",
+            "target-blank",
             "evidence-incomplete"
           ]
         },
@@ -1091,6 +1092,7 @@
             "surface-unsupported",
             "evidence-collected",
             "no-observation",
+            "target-blank",
             "evidence-incomplete"
           ]
         },
@@ -2343,6 +2345,7 @@
             "surface-unsupported",
             "evidence-collected",
             "no-observation",
+            "target-blank",
             "evidence-incomplete"
           ]
         },
@@ -3404,6 +3407,7 @@
             "surface-unsupported",
             "evidence-collected",
             "no-observation",
+            "target-blank",
             "evidence-incomplete"
           ]
         },
@@ -4541,6 +4545,7 @@
                 "surface-unsupported",
                 "evidence-collected",
                 "no-observation",
+                "target-blank",
                 "evidence-incomplete"
               ]
             },

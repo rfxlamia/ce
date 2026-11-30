@@ -262,6 +262,7 @@ const reason = fc.constantFrom(
   'surface-unsupported',
   'evidence-collected',
   'no-observation',
+  'target-blank',
   'evidence-incomplete',
 );
 
@@ -373,7 +374,13 @@ export const stageErrorArb: fc.Arbitrary<StageError> = fc
 /** A Resolution whose fields are coherent with SPEC 7.1 (outcome from OUTCOMES). */
 export const resolutionArb: fc.Arbitrary<Resolution> = fc
   .tuple(
-    fc.constantFrom('stage-error', 'assessment-missing', 'no-observation', 'evidence-incomplete'),
+    fc.constantFrom(
+      'stage-error',
+      'assessment-missing',
+      'no-observation',
+      'target-blank',
+      'evidence-incomplete',
+    ),
     fc.constantFrom(...STAGES),
     fc.constantFrom<FinalState>('reached', 'not_reached'),
     fc.option(fc.constantFrom(...SURFACES), { nil: undefined }),

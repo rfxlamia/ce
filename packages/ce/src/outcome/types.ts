@@ -19,6 +19,7 @@ export type ResolveReason =
   | 'surface-unsupported'
   | 'evidence-collected'
   | 'no-observation'
+  | 'target-blank'
   | 'evidence-incomplete';
 
 export interface RuntimeResult {

@@ -36424,6 +36424,7 @@ var RESOLVE_REASONS = [
   "surface-unsupported",
   "evidence-collected",
   "no-observation",
+  "target-blank",
   "evidence-incomplete"
 ];
 var STOP_REASONS = ["done", "reached", "give_up", "max-steps", "time-budget", "aborted"];
@@ -38429,6 +38430,9 @@ function resolveOutcome(input2) {
   if (runtime === void 0 || runtime.evidence.observations.length === 0) {
     return { outcome: "ERROR", reason: "no-observation", surface: assessment.surface };
   }
+  if (runtime.evidence.firstObservationBlank === true) {
+    return { outcome: "ERROR", reason: "target-blank", surface: assessment.surface };
+  }
   if (!satisfiesMinimumEvidence(runtime.evidence)) {
     return { outcome: "ERROR", reason: "evidence-incomplete", surface: assessment.surface };
   }
@@ -38525,6 +38529,9 @@ function loopDeadlineMs(timeBudgetMs) {
 
 // packages/ce/src/runtime/observe.ts
 import { createHash as createHash2 } from "node:crypto";
+function isBlankObservation(o) {
+  return o.elements.length === 0 && !(o.textBlocks ?? []).some((t) => t.trim() !== "");
+}
 var REDACTED2 = "[redacted]";
 var DEFAULT_TEXT_LIMIT = 80;
 var PATH_TEXT_LIMIT = 200;
@@ -40712,16 +40719,21 @@ function mapLoopResultToRuntimeResult(input2) {
   if (loopResult.finalImageError !== void 0) trace.finalImageError = loopResult.finalImageError;
   if (loopResult.subjectBox !== void 0) trace.finalBox = { ...loopResult.subjectBox };
   trace.finalSignals = { ...loopResult.finalSignals };
+  const evidence = {
+    change: evidenceChange,
+    claim: claim2,
+    subject: { url: baseUrl },
+    actions,
+    observations: loopResult.observations.map((o) => ({ step: o.step, screenshot: o.screenshot })),
+    artifacts: { runDir, reportPath: path6.join(runDir, "report.html") }
+  };
+  const first = loopResult.observations[0];
+  if (first !== void 0 && isBlankObservation(first)) {
+    evidence.firstObservationBlank = true;
+  }
   return {
     finalState: loopResult.finalState,
-    evidence: {
-      change: evidenceChange,
-      claim: claim2,
-      subject: { url: baseUrl },
-      actions,
-      observations: loopResult.observations.map((o) => ({ step: o.step, screenshot: o.screenshot })),
-      artifacts: { runDir, reportPath: path6.join(runDir, "report.html") }
-    },
+    evidence,
     trace
   };
 }

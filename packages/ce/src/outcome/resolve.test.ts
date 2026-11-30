@@ -1,6 +1,8 @@
+import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import type { Surface } from '../assessment/index.js';
 import { StageError } from '../errors.js';
+import { arbFailingNonEmptySummary, arbFinalState } from './arbitraries.js';
 import type { EvidenceSummary } from './evidence.js';
 import { resolveOutcome } from './resolve.js';
 import { OUTCOMES } from './types.js';
@@ -77,6 +79,74 @@ describe('resolveOutcome: one example per ResolveReason', () => {
     });
     expect(r.outcome).toBe('ERROR');
     expect(r.reason).toBe('no-observation');
+  });
+
+  it('target-blank: required browser_ui with firstObservationBlank true resolves to ERROR', () => {
+    const r = resolveOutcome({
+      assessment: { required: true, surface: 'browser_ui' },
+      runtime: runtime('reached', summary({ firstObservationBlank: true })),
+    });
+    expect(r).toEqual({ outcome: 'ERROR', reason: 'target-blank', surface: 'browser_ui' });
+  });
+
+  it('target-blank: key absent leaves EVIDENCED unchanged', () => {
+    const r = resolveOutcome({
+      assessment: { required: true, surface: 'browser_ui' },
+      runtime: runtime(),
+    });
+    expect(r.outcome).toBe('EVIDENCED');
+    expect(r.reason).toBe('evidence-collected');
+  });
+
+  it('target-blank: firstObservationBlank false leaves EVIDENCED unchanged', () => {
+    const r = resolveOutcome({
+      assessment: { required: true, surface: 'browser_ui' },
+      runtime: runtime('reached', summary({ firstObservationBlank: false })),
+    });
+    expect(r.outcome).toBe('EVIDENCED');
+    expect(r.reason).toBe('evidence-collected');
+  });
+
+  it('target-blank: a stage error still wins over a blank first Observation', () => {
+    const r = resolveOutcome({
+      error: new StageError('runtime', new Error('boom')),
+      assessment: { required: true, surface: 'browser_ui' },
+      runtime: runtime('reached', summary({ firstObservationBlank: true })),
+    });
+    expect(r.outcome).toBe('ERROR');
+    expect(r.reason).toBe('stage-error');
+  });
+
+  it('target-blank: SKIPPED still wins over a blank first Observation', () => {
+    const r = resolveOutcome({
+      assessment: { required: false, surface: 'browser_ui' },
+      runtime: runtime('reached', summary({ firstObservationBlank: true })),
+    });
+    expect(r.outcome).toBe('SKIPPED');
+    expect(r.reason).toBe('not-required');
+  });
+
+  it('target-blank: UNSUPPORTED still wins over a blank first Observation', () => {
+    const r = resolveOutcome({
+      assessment: { required: true, surface: 'http_api' },
+      runtime: runtime('reached', summary({ firstObservationBlank: true })),
+    });
+    expect(r.outcome).toBe('UNSUPPORTED');
+    expect(r.reason).toBe('surface-unsupported');
+  });
+
+  it('target-blank beats evidence-incomplete', () => {
+    fc.assert(
+      fc.property(arbFailingNonEmptySummary, arbFinalState, (evidence, finalState) => {
+        const r = resolveOutcome({
+          assessment: { required: true, surface: 'browser_ui' },
+          runtime: { finalState, evidence: { ...evidence, firstObservationBlank: true } },
+        });
+        expect(r.outcome).toBe('ERROR');
+        expect(r.reason).toBe('target-blank');
+      }),
+      { numRuns: 100 },
+    );
   });
 
   it('evidence-incomplete: observations present but SPEC 7.2 check fails', () => {

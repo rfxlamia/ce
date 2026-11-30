@@ -205,6 +205,7 @@ describe('observe-decide-execute-loop Property 24: Loop_Result to RuntimeResult 
         for (const value of s.fixtures) expect(serialized).not.toContain(value);
 
         expect(satisfiesMinimumEvidence(ev)).toBe(true);
+        expect(ev).not.toHaveProperty('firstObservationBlank');
       }),
       { numRuns: 100 },
     );
@@ -236,6 +237,7 @@ describe('observe-decide-execute-loop Property 24: Loop_Result to RuntimeResult 
       runDir: '/tmp/run',
     });
     expect(result.evidence.actions).toEqual([{ kind: 'click', description: 'e9' }]);
+    expect(result.evidence.firstObservationBlank).toBe(true);
   });
 
   it('omits Actions that were refused or timed out (not executed)', () => {
@@ -268,5 +270,6 @@ describe('observe-decide-execute-loop Property 24: Loop_Result to RuntimeResult 
       runDir: '/tmp/run',
     });
     expect(result.evidence.actions).toEqual([{ kind: 'goto', description: 'http://localhost:4000/a' }]);
+    expect(result.evidence.firstObservationBlank).toBe(true);
   });
 });

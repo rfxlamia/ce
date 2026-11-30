@@ -178,6 +178,18 @@ describe('buildRunRecord worked examples', () => {
     expect(r.error).toBeNull();
   });
 
+  it('ERROR: target-blank names stage runtime and validates against the schema', () => {
+    const assessment = assessmentFor(true, 'browser_ui');
+    const runtime = runtimeResult();
+    runtime.evidence.firstObservationBlank = true;
+    const resolution = resolveOutcome({ assessment, runtime });
+    expect(resolution).toEqual({ outcome: 'ERROR', reason: 'target-blank', surface: 'browser_ui' });
+    const r = build({ ...base, resolution, assessment, runtime });
+    expect(r.outcome).toBe('ERROR');
+    expect(r.outcomeReason).toBe('target-blank');
+    expect(r.error).toEqual({ stage: 'runtime', reason: 'target-blank', causeName: null, fields: [] });
+  });
+
   it('ERROR: stage failure names the stage and cause constructor only', () => {
     const error = new StageError('runtime', new TypeError('boom with details'));
     const resolution = resolveOutcome({ error });
