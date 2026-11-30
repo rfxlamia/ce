@@ -54,7 +54,7 @@ function screenshotsFakePage(plan: readonly boolean[]): { page: PlaywrightPage; 
           cssPath: 'body > button',
         },
       ],
-      texts: [`click ${clicks}`],
+      texts: ['Stable text'],
     })) as unknown as PlaywrightPage['evaluate'],
     screenshot: async (options) => {
       if (options?.path !== undefined) await writeFile(options.path, SCREENSHOTS_PNG);
@@ -120,9 +120,10 @@ describe('Property 16: every Observation carries a non-empty screenshot', () => 
             },
           });
 
-          expect(result.stopReason).toBe('max-steps');
-          expect(clicks()).toBe(plan.length);
-          expect(result.observations).toHaveLength(plan.length + 1);
+          // Unchanged clicks now leave the page text stable, so repeated no-op clicks may stop the loop early.
+          expect(['max-steps', 'no-progress']).toContain(result.stopReason);
+          expect(clicks()).toBeLessThanOrEqual(plan.length);
+          expect(result.observations).toHaveLength(clicks() + 1);
 
           for (const observation of result.observations) {
             expect(observation.screenshot).not.toBe('');

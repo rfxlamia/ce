@@ -32,7 +32,7 @@ The scan stops after 2000 text nodes. `getComputedStyle` is cached per owner. Ea
 
 ## Consequences
 
-- A click that only reveals text, for example "Saved.", still records `-> unchanged` and takes no new step screenshot. `domDigest` is element-only, so Jev sees the new text next to an `unchanged` history line. A follow-up is proposed for that case.
+- A click that only reveals text, for example "Saved.", used to record `-> unchanged` and take no step screenshot, because `domDigest` is element-only. Resolved by #76: a step is `changed` when the URL, the actionable elements or the visible text blocks differ (`samePageContent`). `domDigest` stays element-only. Dynamic text such as dates or random ids marks every step `changed` and takes a screenshot each step; the demo app has none.
 - Quoting stops a block from forging a state line. It does not stop text that tries to persuade Jev ("answer yes"). The final image overrides that. When the image step fails, the text signals alone decide `finalState`, as they did before this change.
 - A page with a date or a random id makes the state differ between runs. Determinism is claimed for static pages and is pinned to the demo app.
 - Flex and grid items become separate blocks.
