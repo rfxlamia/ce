@@ -22,7 +22,7 @@ Reasons:
 
 ## Consequences
 
-- A run where DOM `state_reached` says reached and the image says not reached ends `not_reached`. Both values stay in `run.json` (`finalSignals.stateReachedDom` and `finalSignals.stateReached`), so a reader can see the disagreement.
+- A run where DOM `state_reached` says reached and the image says not reached ends `not_reached`. Both values stay in `run.json` (`finalImage.signals.stateReachedDom`, the last DOM score the loop recorded, and `finalImage.signals.stateReached`, the image score), so a reader can see the disagreement.
 - A Change whose state is visible in the DOM text but not in the screenshot (for example text below the captured area, or text that only screen readers expose) can end `not_reached`. The full-page final screenshot from #64 reduces the first case.
 - The outcome is unaffected: `finalState` does not decide `SKIPPED`, `EVIDENCED`, `UNSUPPORTED`, or `ERROR`; `outcome/resolve.ts` still does. It does affect the exit code: when `output.fail-on` includes `evidenced-not-reached`, an `EVIDENCED` run whose image says not reached exits 3 (`outcome/exit-code.ts`).
 - Revisit this decision if eval data shows the image signal is systematically wrong where the DOM signal is right.
