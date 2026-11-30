@@ -98772,7 +98772,7 @@ var RESOLVE_REASONS = [
   "target-blank",
   "evidence-incomplete"
 ];
-var STOP_REASONS = ["done", "reached", "give_up", "max-steps", "time-budget", "aborted"];
+var STOP_REASONS = ["done", "reached", "give_up", "max-steps", "time-budget", "aborted", "no-progress"];
 var SURFACES = [
   "browser_ui",
   "http_api",

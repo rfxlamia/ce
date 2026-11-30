@@ -36427,7 +36427,7 @@ var RESOLVE_REASONS = [
   "target-blank",
   "evidence-incomplete"
 ];
-var STOP_REASONS = ["done", "reached", "give_up", "max-steps", "time-budget", "aborted"];
+var STOP_REASONS = ["done", "reached", "give_up", "max-steps", "time-budget", "aborted", "no-progress"];
 var SURFACES = [
   "browser_ui",
   "http_api",
@@ -37385,7 +37385,8 @@ var STOP_REASON_MEANING = {
   give_up: "The classifier chose to give up because no available action moved the page toward the Claim.",
   "max-steps": "The step budget ended the loop before the state was reached.",
   "time-budget": "The time budget ended the loop before the state was reached.",
-  aborted: "The run was aborted before the loop could finish."
+  aborted: "The run was aborted before the loop could finish.",
+  "no-progress": "The loop stopped because the same action changed nothing on the page twice."
 };
 function stopReasonMeaning(stopReason) {
   return Object.prototype.hasOwnProperty.call(STOP_REASON_MEANING, stopReason) ? STOP_REASON_MEANING[stopReason] : "The loop ended for a reason this report does not recognize.";
@@ -38461,6 +38462,7 @@ import path6 from "node:path";
 
 // packages/ce/src/runtime/constants.ts
 var REACHED_THRESHOLD = 0.7;
+var NO_PROGRESS_REPEAT_LIMIT = 2;
 var FINAL_SCREENSHOT_MAX_HEIGHT = 3072;
 var SETTLE_TIMEOUT_MS = 3e3;
 var FINAL_RESERVE_CAP_MS = 1e4;
@@ -39532,6 +39534,23 @@ function readBox(response, name) {
   if (b <= t || r <= l) return void 0;
   return { x: l, y: t, width: r - l, height: b - t };
 }
+function samePageContent(a, b) {
+  const left = a.textBlocks ?? [];
+  const right = b.textBlocks ?? [];
+  if (a.domDigest !== b.domDigest || left.length !== right.length) return false;
+  for (let i = 0; i < left.length; i += 1) {
+    if (left[i] !== right[i]) return false;
+  }
+  return true;
+}
+function noProgressKey(action, observation) {
+  if (action.kind === "click") {
+    const element = observation.elements.find((e) => e.ref === action.ref);
+    return element === void 0 ? void 0 : `click:${element.locator}`;
+  }
+  if (action.kind === "goto") return `goto:${action.url}`;
+  return void 0;
+}
 function describeAction(action, options) {
   switch (action.kind) {
     case "click":
@@ -39580,6 +39599,7 @@ async function runLoop(input2) {
     if (typeof model === "string" && model !== "" && !modelIds.includes(model)) modelIds.push(model);
   };
   const filledFieldLocators = /* @__PURE__ */ new Set();
+  const noProgressCounts = /* @__PURE__ */ new Map();
   const routeUrls = resolveRoutes(routes, targetOrigin);
   let currentStep = 0;
   let lastDomText;
@@ -39950,6 +39970,15 @@ async function runLoop(input2) {
       } catch (cause) {
         throw fail(cause);
       }
+      let noProgressHit = false;
+      if (outcome !== "timeout") {
+        const key = noProgressKey(action, previous);
+        if (key !== void 0 && samePageContent(previous, raw)) {
+          const hits = (noProgressCounts.get(key) ?? 0) + 1;
+          noProgressCounts.set(key, hits);
+          if (hits >= NO_PROGRESS_REPEAT_LIMIT) noProgressHit = true;
+        }
+      }
       const changed = raw.domDigest !== previous.domDigest || raw.url !== previous.url;
       const next = { ...raw, navigation: withRoutes(raw.navigation), screenshot: lastScreenshot };
       if (outcome !== "timeout" && changed) {
@@ -39962,6 +39991,7 @@ async function runLoop(input2) {
       observations.push(publish(next));
       observation = next;
       currentStep = nextStep;
+      if (noProgressHit) return await finish("no-progress");
     }
   } finally {
     clearTimeout(deadlineTimer);
