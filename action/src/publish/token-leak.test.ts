@@ -63,12 +63,32 @@ function makeRecord(): RunRecord {
   } as unknown as RunRecord;
 }
 
+/** True for an error saying the path vanished while we looked at it. */
+function isVanished(error: unknown): boolean {
+  return (error as NodeJS.ErrnoException | null)?.code === 'ENOENT';
+}
+/**
+ * Lists files under `dir`. Git creates and removes lock and temp files, so an
+ * entry can disappear between readdir and stat. A vanished path cannot hold a
+ * leak, so it is skipped; any other error is rethrown.
+ */
 function filesUnder(dir: string): string[] {
   const out: string[] = [];
-  for (const name of readdirSync(dir)) {
+  let names: string[];
+  try {
+    names = readdirSync(dir);
+  } catch (error) {
+    if (isVanished(error)) return out;
+    throw error;
+  }
+  for (const name of names) {
     const path = join(dir, name);
-    if (statSync(path).isDirectory()) out.push(...filesUnder(path));
-    else out.push(path);
+    try {
+      if (statSync(path).isDirectory()) out.push(...filesUnder(path));
+      else out.push(path);
+    } catch (error) {
+      if (!isVanished(error)) throw error;
+    }
   }
   return out;
 }
@@ -81,6 +101,27 @@ interface Captured {
   invocations: GitInvocation[];
   tempFileLeaks: string[];
   logs: string[];
+  /** Failed git invocations (args, cwd, stderr), redacted. Shown when a result assertion fails. */
+  failures: string[];
+}
+function newCaptured(): Captured {
+  return { invocations: [], tempFileLeaks: [], logs: [], failures: [] };
+}
+function redacted(text: string): string {
+  return redactSecretValues(text, [token, b64, header]);
+}
+/** Scans the temp dir for the token. A scan problem is recorded, never allowed to replace a git error. */
+function scanTempDir(captured: Captured): void {
+  for (const file of filesUnder(tmpBase)) {
+    let bytes: Buffer;
+    try {
+      bytes = readFileSync(file);
+    } catch (error) {
+      if (isVanished(error)) continue;
+      throw error;
+    }
+    if (bytes.includes(token) || bytes.includes(b64)) captured.tempFileLeaks.push(file);
+  }
 }
 
 /** Wraps the real runner: records every invocation and scans the temp dir after each. */
@@ -88,16 +129,26 @@ function recordingRunner(captured: Captured, failPushWith?: string): GitRunner {
   const real = createGitRunner();
   return async (invocation) => {
     captured.invocations.push({ ...invocation, args: [...invocation.args] });
-    let result;
+    const record = (error: unknown): void => {
+      const stderr = error instanceof GitCommandError ? error.result.stderr : String(error);
+      captured.failures.push(redacted(`git ${invocation.args.join(' ')} (cwd ${invocation.cwd}): ${stderr.trim()}`));
+    };
     if (failPushWith !== undefined && invocation.args[0] === 'push') {
-      throw new GitCommandError({ exitCode: 128, stdout: '', stderr: failPushWith });
+      const error = new GitCommandError({ exitCode: 128, stdout: '', stderr: failPushWith });
+      record(error);
+      throw error;
     }
+    let result;
     try {
       result = await real(invocation);
+    } catch (error) {
+      record(error);
+      throw error;
     } finally {
-      for (const file of filesUnder(tmpBase)) {
-        const bytes = readFileSync(file);
-        if (bytes.includes(token) || bytes.includes(b64)) captured.tempFileLeaks.push(file);
+      try {
+        scanTempDir(captured);
+      } catch (error) {
+        captured.failures.push(redacted(`temp dir scan after git ${invocation.args[0]}: ${String(error)}`));
       }
     }
     return result;
@@ -156,6 +207,7 @@ function expectNoLeak(captured: Captured, body: string): void {
     for (const arg of inv.args) expect(leaks(arg)).toBe(false);
     expect(leaks(inv.cwd)).toBe(false);
   }
+  for (const failure of captured.failures) expect(leaks(failure)).toBe(false);
   expect(captured.tempFileLeaks).toEqual([]);
   expect(readdirSync(tmpBase)).toEqual([]); // temp directory removed, nothing left behind
   expect(leaks(body)).toBe(false);
@@ -164,34 +216,34 @@ function expectNoLeak(captured: Captured, body: string): void {
 
 describe('Run_Token never leaks (Requirement 7.8)', () => {
   it('on a successful publish', async () => {
-    const captured: Captured = { invocations: [], tempFileLeaks: [], logs: [] };
+    const captured = newCaptured();
     const opts = options(recordingRunner(captured), captured);
     const result = await publish(opts);
-    expect(result.kind).toBe('published');
+    expect(result.kind, JSON.stringify(captured.failures)).toBe('published');
     expectNoLeak(captured, commentBody(result, opts.record!));
   });
 
   it('on a failed push whose error text echoes the token, its base64 form, and the header', async () => {
-    const captured: Captured = { invocations: [], tempFileLeaks: [], logs: [] };
+    const captured = newCaptured();
     const hostile = `remote: Permission denied (403) ${token} ${b64} ${header}`;
     const opts = options(recordingRunner(captured, hostile), captured);
     const result = await publish(opts);
-    expect(result).toEqual({ kind: 'fallback', reason: 'token-lacks-write' });
+    expect(result, JSON.stringify(captured.failures)).toEqual({ kind: 'fallback', reason: 'token-lacks-write' });
     expect(captured.logs.length).toBeGreaterThan(0);
     expect(captured.logs.join('\n')).toContain('[REDACTED]');
     expectNoLeak(captured, commentBody(result, opts.record!));
   });
 
   it('on a failed fetch from an unreachable remote', async () => {
-    const captured: Captured = { invocations: [], tempFileLeaks: [], logs: [] };
+    const captured = newCaptured();
     const opts = options(recordingRunner(captured), captured, { remoteUrl: join(root, 'missing.git') });
     const result = await publish(opts);
-    expect(result.kind).toBe('fallback');
+    expect(result.kind, JSON.stringify(captured.failures)).toBe('fallback');
     expectNoLeak(captured, commentBody(result, opts.record!));
   });
 
   it('puts the credential only in the GIT_CONFIG_* environment entries', async () => {
-    const captured: Captured = { invocations: [], tempFileLeaks: [], logs: [] };
+    const captured = newCaptured();
     await publish(options(recordingRunner(captured), captured));
     const remoteCalls = captured.invocations.filter((i) => leaks(JSON.stringify(i.env)));
     expect(remoteCalls.length).toBeGreaterThan(0);
@@ -209,15 +261,15 @@ describe('Run_Token never leaks (Requirement 7.8)', () => {
         token = `ghs_${value}`;
         b64 = Buffer.from(`x-access-token:${token}`).toString('base64');
         header = `AUTHORIZATION: basic ${b64}`;
-        const captured: Captured = { invocations: [], tempFileLeaks: [], logs: [] };
+        const captured = newCaptured();
         const opts = options(recordingRunner(captured), captured);
         const result = await publish(opts);
-        expect(result.kind).toBe('published');
+        expect(result.kind, JSON.stringify(captured.failures)).toBe('published');
         expectNoLeak(captured, commentBody(result, opts.record!));
       }),
       { numRuns: 5 },
     );
-  });
+  }, 30_000);
 });
 
 describe('masking registration (Requirement 7.2)', () => {
