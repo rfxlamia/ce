@@ -33,7 +33,12 @@ describe('Property 2: hostile Claim text is inert', () => {
         expect(claimLines.length).toBeGreaterThan(0);
         for (const line of claimLines) {
           // Drop the renderer's own trailing label, which is not claim text.
-          const active = activeSyntax(line.slice(2).replace(/ \(signal: \d\.\d\d\)$/, ''));
+          const active = activeSyntax(
+            line
+              .slice(2)
+              .replace(/ \(signal: \d\.\d\d\)$/, '')
+              .replace(/ \(from a code comment\)$/, ''),
+          );
           expect(active).not.toMatch(/@\w/);
           expect(active).not.toMatch(/#/);
           expect(active).not.toMatch(/[<>[\]()!`*_|~]/);

@@ -1,6 +1,8 @@
-// Candidate_Extractor (Requirement 9). Extracts Claim candidates as exact,
-// trimmed slices of already-redacted, already-budgeted text. Never rewrites
-// text, never calls Jev, never imports from jev/.
+// Candidate_Extractor (Requirement 9). Extracts Claim candidates from
+// already-redacted, already-budgeted text. Title, description and commit
+// messages stay exact trimmed slices. Comment candidates may join consecutive
+// lines of one construct (docs/decisions/0007-comment-join-and-weak-label.md).
+// Never rewrites text, never calls Jev, never imports from jev/.
 
 import { isTestFile } from './budget.js';
 import type { BudgetedChangeContext, ChangedFile, ClaimCandidate, Provenance } from './types.js';
@@ -21,6 +23,19 @@ export function isDeclaredCandidate(c: { provenance: Provenance }): boolean {
   );
 }
 
+/**
+ * True when provenance names a Comment_Line (or a joined range of them).
+ * Commit messages use `location: 'message'`; files use the bare path.
+ */
+export function isCommentCandidate(p: Provenance): boolean {
+  return p.provider === 'git' && /^.+:\d+(?:-\d+)?$/.test(p.location ?? '');
+}
+
+/** `path:a` on one line, `path:a-b` when the sentence spans lines a..b. */
+function commentLocation(path: string, a: number, b: number): string {
+  return a === b ? `${path}:${a}` : `${path}:${a}-${b}`;
+}
+
 export interface ExtractResult {
   candidates: ClaimCandidate[];
   truncated?: { file: '<candidates>'; reason: 'candidate-cap' };
@@ -28,13 +43,20 @@ export interface ExtractResult {
 
 type Raw = { text: string; provenance: Provenance };
 
-/** Trim whitespace of text.slice(start, end) by moving offsets; returns the exact slice. */
-function trimmedSlice(text: string, start: number, end: number): string {
+/** Trim whitespace of text.slice(start, end) by moving offsets. */
+function trimmedRange(text: string, start: number, end: number): { start: number; end: number } | undefined {
   let s = start;
   let e = end;
   while (s < e && /\s/.test(text[s]!)) s++;
   while (e > s && /\s/.test(text[e - 1]!)) e--;
-  return text.slice(s, e);
+  if (s >= e) return undefined;
+  return { start: s, end: e };
+}
+
+/** Trim whitespace of text.slice(start, end) by moving offsets; returns the exact slice. */
+function trimmedSlice(text: string, start: number, end: number): string {
+  const range = trimmedRange(text, start, end);
+  return range ? text.slice(range.start, range.end) : '';
 }
 
 // ---------------------------------------------------------------------------
@@ -52,19 +74,36 @@ const CLAIMS_HEADING = /^#{1,4}[ \t]+claims?[ \t]*:?(?:[ \t]+#+)?[ \t]*$/i;
 /** Text of a list item that is an unchecked GFM task (Decision D32). */
 const UNCHECKED_TASK = /^\[ \](?:\s|$)/;
 
-/** Split one sentence-run segment [start,end) at terminal punctuation. */
-function splitSentences(text: string, start: number, end: number, out: string[]): void {
+/**
+ * Split one sentence-run segment [start,end) at terminal punctuation; trimmed offsets.
+ * With `lowercaseContinues`, a break followed by a lowercase letter is not a split, so
+ * `e.g. a cache` stays in one sentence (comment text, ADR 0007). Prose keeps the old rule.
+ */
+function sentenceRanges(
+  text: string,
+  start: number,
+  end: number,
+  lowercaseContinues = false,
+): { start: number; end: number }[] {
+  const out: { start: number; end: number }[] = [];
   let pos = start;
   for (let i = start; i < end; i++) {
     const c = text[i];
     if ((c === '.' || c === '!' || c === '?') && (i + 1 >= end || /\s/.test(text[i + 1]!))) {
-      const piece = trimmedSlice(text, pos, i + 1);
-      if (piece) out.push(piece);
+      if (lowercaseContinues && /^\s+\p{Ll}/u.test(text.slice(i + 1, end))) continue;
+      const range = trimmedRange(text, pos, i + 1);
+      if (range) out.push(range);
       pos = i + 1;
     }
   }
-  const rest = trimmedSlice(text, pos, end);
+  const rest = trimmedRange(text, pos, end);
   if (rest) out.push(rest);
+  return out;
+}
+
+/** Split one sentence-run segment [start,end) at terminal punctuation. */
+function splitSentences(text: string, start: number, end: number, out: string[]): void {
+  for (const range of sentenceRanges(text, start, end)) out.push(text.slice(range.start, range.end));
 }
 
 /** One prose piece, and whether it lies inside a Claims section. */
@@ -203,6 +242,14 @@ function isDirective(content: string): boolean {
   return DIRECTIVES.some((d) => content.includes(d)) || LICENSE.test(content);
 }
 
+const ISSUE_REF_ONLY =
+  /^(?:refs?|references?|closes?|closed|fix(?:es|ed)?|resolves?|resolved|see|related(?:\s+to)?|part\s+of)\s*:?\s*(?:[\w.-]+\/[\w.-]+)?#\d+(?:\s*(?:,|and)?\s*(?:[\w.-]+\/[\w.-]+)?#\d+)*\s*\.?$/i;
+
+/** Punctuation-only or reference-only text is not a Claim candidate (issue #81 item 3). */
+function isNonClaimText(text: string): boolean {
+  return !/\p{L}/u.test(text) || ISSUE_REF_ONLY.test(text);
+}
+
 // Comment candidate filters. Built in, not configurable in ce.yml.
 // Decision record: docs/decisions/0001-comment-candidate-filters.md.
 
@@ -228,7 +275,7 @@ function isSkippedCommentPath(path: string): boolean {
 /**
  * True when trimmed, marker-stripped comment content is one whole sentence: it does not
  * start with a lowercase letter and ends in terminal punctuation, optionally followed by
- * a closing quote or bracket. One comment line stays one candidate (D14).
+ * a closing quote or bracket. Applied per joined sentence (ADR 0007).
  */
 function isWholeSentence(content: string): boolean {
   return !/^\p{Ll}/u.test(content) && /[.!?。！？]["'”’)\]」』»]*$/u.test(content);
@@ -325,25 +372,51 @@ function commentContent(syntax: Syntax, line: string, st: LineState): string | u
   }
 }
 
-/** Comment_Lines of one file's patch: content with 1-based new-file line number. */
-function commentLines(file: ChangedFile): { content: string; line: number }[] {
+type LineRun = 'slash' | 'hash' | 'dash';
+
+interface CommentLine {
+  content: string;
+  line: number;
+  group: number;
+}
+
+/** Comment_Lines of one file's patch: content, 1-based new-file line, construct group. */
+function commentLines(file: ChangedFile): CommentLine[] {
   const syntax = syntaxFor(file.path);
   if (!syntax) return [];
-  const out: { content: string; line: number }[] = [];
+  const out: CommentLine[] = [];
   const lines = file.patch.split('\n');
   let inHunk = false;
   let newLine = 0;
   let st: LineState = { block: false, doc: false, docPending: [] };
+  let group = 0;
+  let lineRun: LineRun | null = null;
+
+  const bump = (): number => {
+    group += 1;
+    lineRun = null;
+    return group;
+  };
+
+  const ensureRun = (kind: LineRun): number => {
+    if (lineRun !== kind) {
+      group += 1;
+      lineRun = kind;
+    }
+    return group;
+  };
 
   const endHunk = (): void => {
     // Unclosed docstring lines are discarded (must open and close in the hunk).
     st = { block: false, doc: false, docPending: [] };
+    lineRun = null;
   };
 
   for (const raw of lines) {
     const hh = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(raw);
     if (hh) {
       endHunk();
+      bump();
       inHunk = true;
       newLine = Number(hh[1]);
       continue;
@@ -362,10 +435,11 @@ function commentLines(file: ChangedFile): { content: string; line: number }[] {
     if (syntax === 'py') {
       const t = body.trim();
       if (st.doc) {
+        lineRun = null;
         const close = body.indexOf('"""');
         if (close >= 0) {
           st.docPending.push({ content: between(body, 0, close), line: lineNo });
-          for (const p of st.docPending) out.push(withShebangMark(p, lineNo));
+          for (const p of st.docPending) out.push({ ...withShebangMark(p, lineNo), group });
           st.doc = false;
           st.docPending = [];
         } else {
@@ -376,8 +450,9 @@ function commentLines(file: ChangedFile): { content: string; line: number }[] {
       if (t.startsWith('"""')) {
         const from = body.indexOf('"""') + 3;
         const close = body.indexOf('"""', from);
+        const g = bump();
         if (close >= 0) {
-          out.push({ content: between(body, from, close), line: lineNo });
+          out.push({ content: between(body, from, close), line: lineNo, group: g });
         } else {
           st.doc = true;
           st.docPending = [{ content: between(body, from, body.length), line: lineNo }];
@@ -385,16 +460,98 @@ function commentLines(file: ChangedFile): { content: string; line: number }[] {
         continue;
       }
     }
+    const t = body.trim();
+    let thisGroup = group;
+    if (st.block) {
+      lineRun = null;
+      thisGroup = group;
+    } else if (syntax === 'c' && t.startsWith('//')) {
+      thisGroup = ensureRun('slash');
+    } else if (syntax === 'c' && t.startsWith('/*')) {
+      thisGroup = bump();
+    } else if ((syntax === 'hash' || syntax === 'py') && t.startsWith('#')) {
+      thisGroup = ensureRun('hash');
+    } else if (syntax === 'dash' && t.startsWith('--')) {
+      thisGroup = ensureRun('dash');
+    } else if (syntax === 'html' && t.startsWith('<!--')) {
+      thisGroup = bump();
+    } else {
+      lineRun = null;
+    }
     const content = commentContent(syntax, body, st);
-    if (content === undefined) continue;
+    if (content === undefined) {
+      lineRun = null;
+      continue;
+    }
     if (lineNo === 1 && body.trim().startsWith('#!')) continue; // shebang
-    out.push({ content, line: lineNo });
+    out.push({ content, line: lineNo, group: thisGroup });
   }
   return out;
 }
 
 function withShebangMark(p: { content: string; line: number }, _last: number): { content: string; line: number } {
   return p;
+}
+
+function hasTerminalPunctuation(content: string): boolean {
+  return /[.!?。！？]["'”’)\]」』»]*$/u.test(content);
+}
+
+function startsNewItem(content: string): boolean {
+  return LIST_MARKER.test(content) || content.startsWith('@');
+}
+
+function canJoinCommentLines(prev: CommentLine, next: CommentLine): boolean {
+  if (prev.group !== next.group || next.line !== prev.line + 1) return false;
+  if (!hasTerminalPunctuation(prev.content) && !/^\p{Ll}/u.test(next.content)) return false;
+  if (startsNewItem(next.content)) return false;
+  return true;
+}
+
+function commentParagraphs(lines: CommentLine[]): CommentLine[][] {
+  const paras: CommentLine[][] = [];
+  let cur: CommentLine[] = [];
+  const flush = (): void => {
+    if (cur.length > 0) paras.push(cur);
+    cur = [];
+  };
+  for (const line of lines) {
+    if (!line.content || isDirective(line.content)) {
+      flush();
+      continue;
+    }
+    const prev = cur[cur.length - 1];
+    if (prev !== undefined && canJoinCommentLines(prev, line)) cur.push(line);
+    else {
+      flush();
+      cur.push(line);
+    }
+  }
+  flush();
+  return paras;
+}
+
+function sentencesFromParagraph(path: string, fileProv: Provenance, lines: CommentLine[]): Raw[] {
+  let text = '';
+  const lineAt: number[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    if (i > 0) {
+      text += ' ';
+      lineAt.push(lines[i - 1]!.line);
+    }
+    const line = lines[i]!;
+    text += line.content;
+    for (let k = 0; k < line.content.length; k++) lineAt.push(line.line);
+  }
+  const out: Raw[] = [];
+  for (const range of sentenceRanges(text, 0, text.length, true)) {
+    const sentence = text.slice(range.start, range.end);
+    if (!isWholeSentence(sentence)) continue;
+    const a = lineAt[range.start]!;
+    const b = lineAt[range.end - 1]!;
+    out.push({ text: sentence, provenance: { ...fileProv, location: commentLocation(path, a, b) } });
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------------------
@@ -411,9 +568,14 @@ export function extractCandidates(context: BudgetedChangeContext): ExtractResult
   const raw: Raw[] = [];
   const { change } = context;
 
+  const push = (text: string, provenance: Provenance, declared = false): void => {
+    if (!declared && isNonClaimText(text)) return;
+    raw.push({ text, provenance });
+  };
+
   for (const claim of change.claims) {
     const text = claim.text.trim();
-    if (text) raw.push({ text, provenance: claim.provenance });
+    if (text) push(text, claim.provenance, true);
   }
   // Declared section items are emitted before the title. The rest of the
   // description stays where the description has always been, after the title.
@@ -424,30 +586,28 @@ export function extractCandidates(context: BudgetedChangeContext): ExtractResult
     tagged = splitProseTagged(change.description);
     for (const piece of tagged) {
       if (!piece.declared) continue;
-      raw.push({ text: piece.text, provenance: { ...descProv, location: DECLARED_CLAIMS_LOCATION } });
+      push(piece.text, { ...descProv, location: DECLARED_CLAIMS_LOCATION }, true);
     }
   }
   if (change.title) {
     const prov = fieldProvenance(context, 'title');
-    for (const text of splitProse(change.title)) raw.push({ text, provenance: prov });
+    for (const text of splitProse(change.title)) push(text, prov);
   }
   if (descProv) {
     for (const piece of tagged) {
       if (piece.declared) continue;
-      raw.push({ text: piece.text, provenance: descProv });
+      push(piece.text, descProv);
     }
   }
   for (const commit of change.commits) {
-    for (const text of splitProse(commit.message)) raw.push({ text, provenance: commit.provenance });
+    for (const text of splitProse(commit.message)) push(text, commit.provenance);
   }
   for (const file of change.files) {
     if (isSkippedCommentPath(file.path)) continue;
-    for (const { content, line } of commentLines(file)) {
-      if (!content || isDirective(content) || !isWholeSentence(content)) continue;
-      raw.push({
-        text: content,
-        provenance: { ...file.provenance, location: `${file.path}:${line}` },
-      });
+    for (const para of commentParagraphs(commentLines(file))) {
+      for (const cand of sentencesFromParagraph(file.path, file.provenance, para)) {
+        push(cand.text, cand.provenance);
+      }
     }
   }
 

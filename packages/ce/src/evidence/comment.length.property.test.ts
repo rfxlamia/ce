@@ -75,7 +75,10 @@ function claimBullets(body: string): string[] {
 }
 
 function claimTextOf(bullet: string): string {
-  return bullet.slice(2).replace(/ \(signal: \d+\.\d\d\)$/, '');
+  return bullet
+    .slice(2)
+    .replace(/ \(signal: \d+\.\d\d\)$/, '')
+    .replace(/ \(from a code comment\)$/, '');
 }
 
 function assertRequiredLines(input: CommentInput, body: string): void {

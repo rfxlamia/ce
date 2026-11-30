@@ -40,10 +40,10 @@ function patchOf(path: string, added: string[]): ChangedFile {
 
 type GeneratedFile = {
   file: ChangedFile;
-  /** 1-based lines whose comment is a lowercase fragment (issue #54). */
-  fragmentLines: number[];
-  /** 1-based lines whose comment is a whole sentence, with that comment text. */
-  sentenceLines: { line: number; text: string }[];
+  /** 1-based new-file line count (every generated line is added). */
+  addedCount: number;
+  /** Marker-stripped comment content by 1-based line. */
+  contentByLine: Map<number, string>;
 };
 
 /** One generated source file per comment syntax of Requirement 9.8. */
@@ -65,27 +65,35 @@ const fileArb: fc.Arbitrary<GeneratedFile> = fc
   )
   .map(([syn, items, name]) => {
     const lines: string[] = [];
-    const fragmentLines: number[] = [];
-    const sentenceLines: { line: number; text: string }[] = [];
+    const contentByLine = new Map<number, string>();
     for (const [comment, withCode] of items) {
       const wrapped = syn.wrap(comment.text);
-      // Line number of the comment content, counting interleaved code lines.
       const line = lines.length + syn.contentAt + 1;
-      if (comment.kind === 'fragment') fragmentLines.push(line);
-      else sentenceLines.push({ line, text: comment.text });
+      contentByLine.set(line, comment.text);
       lines.push(...wrapped);
       if (withCode) lines.push('const x = 1');
     }
-    return { file: patchOf(`src/${name}.${syn.ext}`, lines), fragmentLines, sentenceLines };
+    return { file: patchOf(`src/${name}.${syn.ext}`, lines), addedCount: lines.length, contentByLine };
   });
 
-function addedLine(file: ChangedFile, lineNo: number): string {
-  const added = file.patch
-    .split('\n')
-    .slice(4)
-    .map((l) => l.slice(1));
-  return added[lineNo - 1] ?? '';
+/** Split at terminal punctuation the same way the extractor core does. */
+function sentencesOf(text: string): string[] {
+  const out: string[] = [];
+  let pos = 0;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if ((c === '.' || c === '!' || c === '?') && (i + 1 >= text.length || /\s/.test(text[i + 1]!))) {
+      const piece = text.slice(pos, i + 1).trim();
+      if (piece) out.push(piece);
+      pos = i + 1;
+    }
+  }
+  const rest = text.slice(pos).trim();
+  if (rest) out.push(rest);
+  return out;
 }
+
+const COMMENT_LOC = /^(.*):(\d+)(?:-(\d+))?$/;
 
 describe('candidates properties', () => {
   // Feature: ce-context-resolver, Property 11: Every Claim_Candidate is a substring of its named source field
@@ -105,12 +113,12 @@ describe('candidates properties', () => {
             const path = `d${i}/${item.file.path}`;
             return {
               file: { ...item.file, path },
-              fragmentLocs: item.fragmentLines.map((line) => `${path}:${line}`),
-              sentenceLines: item.sentenceLines.map((s) => ({ ...s, loc: `${path}:${s.line}` })),
+              addedCount: item.addedCount,
+              contentByLine: item.contentByLine,
             };
           });
           const files = built.map((b) => b.file);
-          const fragmentLocs = new Set(built.flatMap((b) => b.fragmentLocs));
+          const byPath = new Map(built.map((b) => [b.file.path, b]));
           const fields = new Map<string, string>();
           fields.set('title', g.title.join(' '));
           fields.set('description', g.description.join('\n\n'));
@@ -138,33 +146,24 @@ describe('candidates properties', () => {
           );
           for (const c of out.candidates) {
             const loc = c.provenance.location ?? '';
-            // A fragment line never becomes a candidate (issue #54).
-            if (fragmentLocs.has(loc)) return false;
             const field = fields.get(loc);
             if (field !== undefined) {
               if (!field.includes(c.text)) return false;
               continue;
             }
-            const m = /^(.*):(\d+)$/.exec(loc);
+            const m = COMMENT_LOC.exec(loc);
             if (!m) return false;
-            const f = files.find((x) => x.path === m[1]);
-            if (!f || !addedLine(f, Number(m[2])).includes(c.text)) return false;
-          }
-          // Sentence comment lines still become candidates, so the substring
-          // check above runs on them. Dedup keeps the first occurrence.
-          const seen = new Set<string>([
-            ...claims.map((c) => c.text),
-            ...splitProse(fields.get('title') ?? ''),
-            ...splitProse(fields.get('description') ?? ''),
-            ...commits.flatMap((c) => splitProse(c.message)),
-          ]);
-          for (const b of built) {
-            for (const s of b.sentenceLines) {
-              if (seen.has(s.text)) continue;
-              seen.add(s.text);
-              const hit = out.candidates.find((c) => c.provenance.location === s.loc);
-              if (!hit || hit.text !== s.text) return false;
+            const path = m[1]!;
+            const a = Number(m[2]);
+            const b = Number(m[3] ?? m[2]);
+            const item = byPath.get(path);
+            if (!item || a < 1 || b < a || b > item.addedCount) return false;
+            const joined: string[] = [];
+            for (let n = a; n <= b; n++) {
+              const content = item.contentByLine.get(n);
+              if (content !== undefined) joined.push(content);
             }
+            if (!sentencesOf(joined.join(' ')).includes(c.text)) return false;
           }
           return true;
         },

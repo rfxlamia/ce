@@ -73334,6 +73334,11 @@ var BY_ID_VERSION = new Map(
 var NON_OBSERVABLE_SURFACES = ["backend_internal", "non_runtime"];
 var NON_OBSERVABLE_SET = new Set(NON_OBSERVABLE_SURFACES);
 
+// packages/ce/src/context/candidates.ts
+function isCommentCandidate(p) {
+  return p.provider === "git" && /^.+:\d+(?:-\d+)?$/.test(p.location ?? "");
+}
+
 // node_modules/zod/v4/classic/external.js
 var external_exports = {};
 __export(external_exports, {
@@ -99143,7 +99148,7 @@ var SECTION_CSS = [
   // claims
   ".claim{border-bottom:1px solid var(--border);padding:.75rem 0}",
   ".claim-text{margin:.1rem 0 .4rem;max-width:75ch}",
-  ".claim-declared,.claim-selected,.no-claim,.context-reduction,.context-null{margin:.4rem 0}",
+  ".claim-declared,.claim-weak,.claim-selected,.no-claim,.context-reduction,.context-null{margin:.4rem 0}",
   ".claim-selected{font-weight:600}",
   ".candidates{margin:.6rem 0}",
   ".candidates .claim:last-child{border-bottom:0}",
@@ -99716,8 +99721,9 @@ function claimLines(record2, secrets) {
   if (total === 0) return ["No claim was identified."];
   const lines = ["Claims:"];
   for (const c of record2.claims.slice(0, MAX_CLAIMS)) {
+    const weak = isCommentCandidate(c.provenance) ? " (from a code comment)" : "";
     const label = c.probability === null ? "" : ` (signal: ${c.probability.toFixed(2)})`;
-    lines.push(`- ${inertFit(c.text, secrets, MAX_CLAIM_CP)}${label}`);
+    lines.push(`- ${inertFit(c.text, secrets, MAX_CLAIM_CP)}${weak}${label}`);
   }
   return lines;
 }

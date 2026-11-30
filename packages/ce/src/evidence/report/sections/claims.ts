@@ -3,6 +3,7 @@
  * existing Checks and context reduction counts. Pure and total. Shows no patch
  * text and no commit message (the record holds only a commit count).
  */
+import { isCommentCandidate } from '../../../context/candidates.js';
 import type { RunRecord } from '../../schema.js';
 import { escapeHtml } from '../escape.js';
 import { signalBar, signalLabel } from '../signal.js';
@@ -36,6 +37,9 @@ function claimList(record: RunRecord): string {
       c.probability === null
         ? '<span class="muted claim-declared">declared, no classifier signal</span>'
         : `<span class="tag-signal">${signalLabel()}</span> ${signalBar('Claim signal', c.probability)}`;
+    const weak = isCommentCandidate(c.provenance)
+      ? '<span class="muted claim-weak">from a code comment, weak source</span> '
+      : '';
     const selected = selectedId !== undefined && c.id === selectedId;
     const mark = selected ? ' data-selected="true"' : '';
     const label = selected ? '<p class="claim-selected">Claim the loop worked on</p>' : '';
@@ -43,7 +47,7 @@ function claimList(record: RunRecord): string {
       `<div class="claim"${mark} data-claim-id="${escapeHtml(c.id)}">` +
       `${label}<h3>${escapeHtml(c.id)}</h3>` +
       `<p class="claim-text">${escapeHtml(c.text)}</p>` +
-      `${chip(c.provenance)} ${probability}</div>`
+      `${chip(c.provenance)} ${weak}${probability}</div>`
     );
   });
   return items.join('');

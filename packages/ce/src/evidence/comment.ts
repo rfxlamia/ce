@@ -3,6 +3,7 @@
 // It performs no I/O, reads no process.env and decides no Outcome: it only
 // reads `record.outcome` as data (Requirements 8, 9, 10).
 import { redactSecretValues } from '../config/secrets.js';
+import { isCommentCandidate } from '../context/candidates.js';
 import { OUTCOMES } from '../outcome/types.js';
 import { parseImageUrl } from './image-url.js';
 import { fallbackNote } from './publish-types.js';
@@ -119,8 +120,9 @@ function claimLines(record: RunRecord, secrets: readonly string[]): string[] {
   if (total === 0) return ['No claim was identified.'];
   const lines = ['Claims:'];
   for (const c of record.claims.slice(0, MAX_CLAIMS)) {
+    const weak = isCommentCandidate(c.provenance) ? ' (from a code comment)' : '';
     const label = c.probability === null ? '' : ` (signal: ${c.probability.toFixed(2)})`;
-    lines.push(`- ${inertFit(c.text, secrets, MAX_CLAIM_CP)}${label}`);
+    lines.push(`- ${inertFit(c.text, secrets, MAX_CLAIM_CP)}${weak}${label}`);
   }
   return lines;
 }

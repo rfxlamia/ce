@@ -79,7 +79,10 @@ export const hostileCommentInputArb: fc.Arbitrary<CommentInput> = fc
             id: `c${i}`,
             text,
             probability: i % 2 === 0 ? 0.5 : null,
-            provenance: { provider: 'cli' as const },
+            provenance:
+              i % 5 === 0
+                ? { provider: 'git' as const, location: `src/a.ts:${i + 1}` }
+                : { provider: 'cli' as const },
           })),
         } as typeof record,
         artifactLink,
