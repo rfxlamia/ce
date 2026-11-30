@@ -99370,11 +99370,56 @@ var SNAPSHOT_SCRIPT = String.raw`(() => {
     }
     return false;
   };
+  // Arguments of a CSS function such as rect(...) or inset(...), or null when the value is another function.
+  const cssArgs = (value, fn) => {
+    const match = new RegExp('^' + fn + '\\(([^)]*)\\)$').exec((value || '').trim());
+    return match ? match[1] : null;
+  };
+  // "1px 50%" -> [{ amount: 1, percent: false }, { amount: 50, percent: true }]; null for auto, calc(), etc.
+  const parseLengths = (text) => {
+    const parts = text.trim().split(/[\s,]+/).filter(Boolean);
+    const lengths = parts.map((p) => (/^-?[\d.]+(px|%)?$/.test(p) ? { amount: parseFloat(p), percent: p.endsWith('%') } : null));
+    return lengths.every((l) => l) ? lengths : null;
+  };
+  // clip: rect(top, right, bottom, left). Applies only to absolutely or fixed positioned elements.
+  const rectClipHidden = (style) => {
+    if (style.position !== 'absolute' && style.position !== 'fixed') return false;
+    const args = cssArgs(style.clip, 'rect');
+    const edges = args === null ? null : parseLengths(args);
+    if (!edges || edges.length !== 4 || edges.some((e) => e.percent)) return false;
+    const [top, right, bottom, left] = edges.map((e) => e.amount);
+    return right - left <= 0 || bottom - top <= 0;
+  };
+  // clip-path: inset(top right bottom left [round ...]) with CSS shorthand expansion.
+  const insetClipHidden = (rect, style) => {
+    const args = cssArgs(style.clipPath, 'inset');
+    const insets = args === null ? null : parseLengths(args.split(/\bround\b/)[0]);
+    if (!insets || insets.length > 4) return false;
+    const top = insets[0];
+    const right = insets[1] || top;
+    const bottom = insets[2] || top;
+    const left = insets[3] || right;
+    const px = (inset, size) => (inset.percent ? (inset.amount / 100) * size : inset.amount);
+    return px(top, rect.height) + px(bottom, rect.height) >= rect.height
+      || px(left, rect.width) + px(right, rect.width) >= rect.width;
+  };
+  // The element's own clip / clip-path leaves no visible area. Anything unrecognised is not hidden.
+  const ownClipHidden = (el, style) => rectClipHidden(style) || insetClipHidden(el.getBoundingClientRect(), style);
+  const clipCache = new Map();
+  const inClipHidden = (el) => {
+    if (!el || el === doc.documentElement) return false;
+    const cached = clipCache.get(el);
+    if (cached !== undefined) return cached;
+    const hidden = ownClipHidden(el, getComputedStyle(el)) || inClipHidden(el.parentElement);
+    clipCache.set(el, hidden);
+    return hidden;
+  };
   const isVisible = (el) => {
     const style = getComputedStyle(el);
     if (style.display === 'none' || style.visibility === 'hidden' || style.visibility === 'collapse') return false;
     const rect = el.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return false;
+    if (inClipHidden(el)) return false;
     return !clippedToZero(el, rect, style);
   };
   const cssEscape = (v) => v.replace(/\\/g, '\\\\').replace(/"/g, '\\"');

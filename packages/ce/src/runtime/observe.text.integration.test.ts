@@ -4,6 +4,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { launchChromiumForTest, type TestBrowser } from './chromium.testsupport.js';
 import { observe } from './observe.js';
+import { SR_ONLY_BOX } from './observe.testsupport.js';
 import type { PlaywrightPage } from './playwright-types.js';
 
 interface TestPage {
@@ -61,6 +62,16 @@ describe('observe text blocks', () => {
       '<p>A <span style="visibility:hidden">Hidden.</span> B</p><p>C <em style="visibility:hidden"><b>Nested.</b></em> D</p>',
     );
     expect(observation.textBlocks).toEqual(['A B', 'C D']);
+  }, 60000);
+
+  it('#77: sr-only text (clip or clip-path) is excluded', async () => {
+    const sr = SR_ONLY_BOX;
+    const withClip = await observeBody(`<p>A <span style="${sr}clip:rect(0,0,0,0)">SrOnly.</span> B</p>`);
+    expect(withClip.textBlocks).toEqual(['A B']);
+    const withPath = await observeBody(`<p>A <span style="${sr}clip-path:inset(50%)">SrOnly.</span> B</p>`);
+    expect(withPath.textBlocks).toEqual(['A B']);
+    const nested = await observeBody(`<p>A</p><span style="${sr}clip:rect(0,0,0,0)"><b>Nested.</b></span>`);
+    expect(nested.textBlocks).toEqual(['A']);
   }, 60000);
 
   it('AC4: form control text is never read', async () => {
