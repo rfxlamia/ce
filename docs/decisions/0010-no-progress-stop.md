@@ -14,7 +14,7 @@ The Kiro spec `observe-decide-execute-loop` is not edited. This ADR records wher
 
 The loop stops with a new `StopReason` `no-progress` on the second no-progress execution of the same action. `fill` is never counted. The reaction is to stop, not to exclude the option.
 
-Action key, taken at execute time from the Observation the action was decided on:
+Action key, built from the Observation the action was decided on (the pre-action Observation):
 
 - `click` → `click:` plus the target element's `locator`. If the element is not found, the action is not counted.
 - `goto` → `goto:` plus `action.url`.
