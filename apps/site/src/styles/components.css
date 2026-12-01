@@ -15,9 +15,9 @@
 .button { padding: 0.7rem 1.15rem; font-weight: 500; }
 .bar-button { padding: 0.4rem 0.75rem; border-radius: 6px; font-family: var(--mono); font-size: 0.7812rem; }
 .button:hover,
-.bar-button:hover { background: var(--wash); border-color: var(--ink-2); }
+.bar-button:hover { background: var(--wash); border-color: var(--live); }
 .hero-links .button:first-child { background: var(--ink); border-color: var(--ink); color: var(--paper); }
-.hero-links .button:first-child:hover { background: var(--ink-2); }
+.hero-links .button:first-child:hover { background: var(--ink-2); border-color: var(--live); }
 .button:active,
 .bar-button:active { transform: translateY(1px); }
 
@@ -59,6 +59,7 @@
   font-size: 0.75rem;
   color: var(--ink-2);
 }
+.snippet > [aria-live]:not(:empty) { color: var(--live-text); }
 
 /* Pause control for the footer wordmark */
 .pause-motion { margin-top: 12px; min-height: 44px; padding: 0.4rem 0.75rem; border: 1px solid var(--edge); border-radius: 6px; font-family: var(--mono); font-size: 0.7812rem; color: var(--muted); }
@@ -84,6 +85,16 @@
 }
 [role="tab"]:hover { background: var(--wash-2); color: var(--ink); }
 [role="tab"][aria-selected="true"] { background: var(--ink); color: var(--paper); }
+[role="tab"][aria-selected="true"]::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: var(--live);
+  vertical-align: 0.08em;
+}
 [role="tabpanel"] { margin-top: 20px; max-width: 54ch; font-size: 1.2rem; line-height: 1.45; letter-spacing: -0.012em; }
 [role="tabpanel"][hidden] { display: none; }
 
@@ -99,7 +110,7 @@
 .tile-large { grid-column: 1 / -1; }
 .tile .plate { border: 0; border-radius: 0; }
 .tile .plate:focus-visible { outline-offset: -4px; }
-.tile:hover { outline: 1px solid var(--ink); outline-offset: -1px; z-index: 1; }
+.tile:hover { outline: 1px solid var(--live); outline-offset: -1px; z-index: 1; }
 .tile-tag {
   position: absolute;
   top: 8px;
@@ -140,7 +151,7 @@
   transition: border-color 160ms var(--ease);
 }
 .plate:hover,
-.plate[aria-pressed="true"] { border-color: var(--ink-2); }
+.plate[aria-pressed="true"] { border-color: var(--live); }
 .plate-canvas { width: 100%; height: 100%; image-rendering: pixelated; }
 
 .frames { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }

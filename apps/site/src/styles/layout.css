@@ -159,7 +159,7 @@ footer .frame { padding-block: 56px 40px; }
 
 .footer-links { display: flex; flex-wrap: wrap; gap: 8px 28px; font-family: var(--mono); font-size: 0.8125rem; }
 .footer-links a { display: inline-flex; align-items: center; min-height: 44px; color: var(--muted); text-decoration: none; }
-.footer-links a:hover { color: var(--ink); text-decoration: underline; }
+.footer-links a:hover { color: var(--live-text); text-decoration: underline; }
 
 .wordmark { margin-top: 64px; }
 .dither-type { width: 100%; height: auto; image-rendering: pixelated; }

@@ -31,7 +31,7 @@ export interface Palette {
 export function readPalette(): Palette {
   const css = getComputedStyle(document.documentElement);
   const get = (name: string, fallback: string) => parseColor(css.getPropertyValue(name) || fallback);
-  return { paper: get('--paper', '#ffffff'), ink: get('--ink', '#0d0d0f'), live: get('--live', '#4a4b51') };
+  return { paper: get('--paper', '#ffffff'), ink: get('--ink', '#0d0d0f'), live: get('--live', '#ef233c') };
 }
 
 /** Calls `fn` whenever the theme attribute changes. Returns the unsubscribe function. */

@@ -3,9 +3,10 @@
      the theme-change sweep share one dither texture, so the texture is the identity.
    - Type: Schibsted Grotesk carries prose. Chivo Mono sets labels and machine terms (outcome names,
      commands, file names, nav, captions), the way a contact sheet is annotated.
-   - Palette: neutral only, so the Evidence pictures carry the page. */
-/* Ink on paper with hairlines. Neutral only: black, white and greys. --live, a grey between the
-   ink and the paper, marks whatever is live: the grain, the focus ring, the selection. */
+   - Palette: ink on paper with one red accent (#ef233c), so the Evidence pictures carry the page. */
+/* Ink on paper with hairlines, plus one accent. --live is the accent: it marks whatever is live
+   (the grain, the focus ring, the caret, the selection) and the selected tab. --live-text is the
+   same hue for small text and links, darkened in the light theme to pass 4.5:1 on white. */
 :root {
   --paper: #ffffff;
   --wash: #f5f6f7;
@@ -16,8 +17,9 @@
   --line: #e7e8ea;
   --line-2: #d5d7da;
   --edge: #8a8c92;
-  --live: #4a4b51;
-  --live-on: #ffffff;
+  --live: #ef233c;
+  --live-text: #d91e36;
+  --live-on: #0d0d0f;
   color-scheme: light;
   --sans: "Schibsted Grotesk", ui-sans-serif, system-ui, sans-serif;
   --mono: "Chivo Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
@@ -40,7 +42,8 @@
   --line: #222225;
   --line-2: #303135;
   --edge: #686970;
-  --live: #a9aab0;
+  --live: #ef233c;
+  --live-text: #ff4d62;
   --live-on: #0c0c0d;
   color-scheme: dark;
 }
@@ -88,13 +91,13 @@ h1, h2, h3, p, ul, ol, dl, dd, figure, pre { margin: 0; }
 ul, ol { padding: 0; list-style: none; }
 img, svg, canvas { display: block; max-width: 100%; }
 a { color: inherit; text-decoration-color: var(--line-2); text-underline-offset: 0.2em; }
-a:hover { text-decoration-color: var(--ink); }
+a:hover { text-decoration-color: var(--live-text); }
 button { font: inherit; color: inherit; letter-spacing: inherit; background: none; border: 0; padding: 0; }
 a[href], button, summary, select, label[for], [role="button"], [role="tab"], [role="switch"] { cursor: pointer; }
 :disabled, [aria-disabled="true"] { cursor: not-allowed; }
 code, pre { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 
-::selection { background: var(--live); color: var(--live-on); }
+::selection { background: color-mix(in srgb, var(--live) 28%, var(--paper)); color: var(--ink); }
 :focus-visible { outline: 2px solid var(--live); outline-offset: 3px; }
 
 .sr-only {
