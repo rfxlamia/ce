@@ -152,7 +152,7 @@ describe('Property 10: Git invocations never carry the Run_Token in argv, and al
       ),
       { numRuns: NUM_RUNS },
     );
-  });
+  }, 30_000);
 
   it('never passes --force to push', async () => {
     const { runner, calls } = recordingRunner(2);

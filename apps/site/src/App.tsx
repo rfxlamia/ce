@@ -64,6 +64,10 @@ export function App() {
       </main>
       <footer>
         <a href="./evidence/latest/">Latest CE report</a>
+        {' · '}
+        <a href="./sample-report/">Sample report (EVIDENCED)</a>
+        {' · '}
+        <a href="./demo/">Demo app</a>
       </footer>
       <ConfigModal />
     </>
