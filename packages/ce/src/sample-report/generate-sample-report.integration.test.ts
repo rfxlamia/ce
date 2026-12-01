@@ -55,6 +55,14 @@ describe('generateSampleReport (integration)', () => {
     expect(html).toContain('href="../demo/"');
     expect(html).toContain('EVIDENCED');
     expect(resourceUrls(html)).toEqual([]);
+    const imgs = [...html.matchAll(/<img\b[^>]*\bsrc\s*=\s*["']([^"']*)["']/gi)]
+      .map((m) => m[1] ?? '')
+      .filter((u) => !u.startsWith('data:'));
+    expect(imgs.length).toBeGreaterThan(0);
+    for (const src of imgs) {
+      expect(src).not.toMatch(/^(?:[a-z][a-z0-9+.-]*:|\/)/i);
+      expect(existsSync(join(outDir, src)), `missing ${src}`).toBe(true);
+    }
   }, 240_000);
 
   it('detects base /ce/demo/ from a real build at that base', async () => {

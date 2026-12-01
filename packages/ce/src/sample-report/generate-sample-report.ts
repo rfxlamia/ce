@@ -15,7 +15,7 @@
  * on that root with base `/`. The target URL stays `/` and `/ce/demo/assets/...` still resolves.
  * A dist built with base `/` (the default) needs no second copy.
  */
-import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -111,9 +111,13 @@ export async function generateSampleReport(options: GenerateSampleReportOptions)
       );
     }
 
-    const reportPath = join(tempDir, '.ce', 'runs', RUN_ID, 'report.html');
-    const banner = insertBanner(await readFile(reportPath, 'utf8'));
+    const runDir = join(tempDir, '.ce', 'runs', RUN_ID);
+    const banner = insertBanner(await readFile(join(runDir, 'report.html'), 'utf8'));
     await mkdir(outDir, { recursive: true });
+    // report.html references screenshots by relative path; ship them next to index.html.
+    for (const name of await readdir(runDir)) {
+      if (name.toLowerCase().endsWith('.png')) await cp(join(runDir, name), join(outDir, name));
+    }
     await writeFile(join(outDir, 'index.html'), banner);
   } finally {
     // run() owns the preview server and stops it before returning; only the temp dir is left.
