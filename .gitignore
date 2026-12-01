@@ -32,7 +32,6 @@ agent/
 .github/skills/
 .github/hooks/
 .github/agents/
-.kiro/skills/
 
 # Understand-Anything knowledge graph (local)
 .ua/
