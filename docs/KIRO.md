@@ -6,8 +6,9 @@ This is the Kiro write-up for the Kiroween 2026 submission. It answers each
 prompt in the [official rules](https://kiroween.devpost.com/rules) and points
 to the file in this repository that backs each answer.
 
-Counts were measured on `main` at commit `206b738` on 2026-12-01, with the
-commands in the [appendix](#appendix-how-the-numbers-were-measured). Statements
+Counts were measured on 2026-12-01 at commit `206b738` on `main`, the state
+before this write-up was added, with the commands in the
+[appendix](#appendix-how-the-numbers-were-measured). Statements
 that only the owner can make are marked **owner's account**.
 
 ## At a glance
@@ -21,7 +22,7 @@ that only the owner can make are marked **owner's account**.
 | Steering docs | 5 files: product, tech, structure, workflow and one recorded decision | [`.kiro/steering/`](../.kiro/steering/) |
 | MCP | Playwright MCP in the workspace settings | [`.kiro/settings/mcp.json`](../.kiro/settings/mcp.json) |
 | Property-based testing | 129 property test files; 220 numbered properties across 15 specs | [Property-based testing](#property-based-testing) |
-| Kiro powers | Not used | |
+| Kiro powers | None configured in this repository | |
 
 ## Kiro IDE and Kiro CLI
 
@@ -83,9 +84,8 @@ where the code later departed from a spec and why. For example,
 [ADR 0005](./decisions/0005-claim-selection-score.md) fixes how the runtime
 picks the one Claim it works on.
 
-**Owner's account.** Before Kiro started on a task list, the owner reviewed
-each spec with Claude Code until the requirements and the design were right.
-Kiro then executed the tasks.
+**Owner's account.** Before a spec was approved through to its task list,
+the owner analyzed it with Claude Code. Kiro then executed the tasks.
 
 ## Steering docs
 
@@ -100,9 +100,8 @@ matter `inclusion: always`. `workflow.md` has no front matter.
 | [`jev-gateway-decision.md`](../.kiro/steering/jev-gateway-decision.md) | The decision from a spike: text requests go through the SDK, image requests through raw JSON, and only `jev/` knows that |
 | [`workflow.md`](../.kiro/steering/workflow.md) | Commands, test conventions, and which skill to use for which kind of work |
 
-The strategy was to put a rule in steering and then make a test enforce it,
-so a rule could not drift silently. The placement rules in `structure.md` have
-matching architecture tests: the single Outcome decider in
+Two placement rules in `structure.md` are also enforced by architecture
+tests, so they cannot drift silently: the single Outcome decider in
 [`outcome/architecture.test.ts`](../packages/ce/src/outcome/architecture.test.ts),
 and the SDK confined to `jev/` in
 [`jev/architecture.test.ts`](../packages/ce/src/jev/architecture.test.ts).
@@ -171,8 +170,9 @@ kind of work to one: `triage` for intake, `hotfix` for small changes,
 `pocket-grinding` and `pocket-planning` for multi-phase work, `code-review`
 before a pull request.
 
-The 30 folders there are copies of existing skills, and none was written for
-CE. See [Pre-existing work](#pre-existing-work-and-third-party-material).
+The 29 skill folders there are copies of existing skills, and none was
+written for CE. See
+[Pre-existing work](#pre-existing-work-and-third-party-material).
 
 ## Kiro and Claude Code
 
@@ -201,8 +201,10 @@ tool, and Kiro did not build CE alone.
 The rules ask entrants to disclose pre-existing work. The repository history
 starts on 2026-11-24, inside the Submission Period.
 
-- **Skills.** The 30 folders in `.kiro/skills/` are copies of existing skills.
-  Per the owner, they come from the owner's own workflow plugin
+- **Skills.** The 29 skill folders in `.kiro/skills/` are copies of existing
+  skills. A 30th entry, `brag`, is a symlink to a local copy under the
+  gitignored `.agents/` directory, so it does not resolve in a clone. Per the
+  owner, the skills come from the owner's own workflow plugin
   [pocketto](https://github.com/rfxlamia/pocketto) (the `pocket-*` skills and
   related ones) and from [mattpocock/skills](https://github.com/mattpocock/skills).
   `antislop*` comes from `antislop-ai` (see [`AGENTS.md`](../AGENTS.md)),
@@ -211,10 +213,16 @@ starts on 2026-11-24, inside the Submission Period.
   remaining folders is not recorded in the repository.
 - **Libraries.** npm dependencies are listed in each `package.json`: among
   them Playwright, zod, vitest, fast-check and the TypeSafe SDK.
-- **Demo video.** The staged app in the video is not in this repository. It
-  was built with [HyperFrames](https://hyperframes.heygen.com/), narrated with
-  ElevenLabs on a paid plan that permits commercial use, with music by Sascha
-  Ende (ende.app, CC BY 4.0) and sound effects by Kenney (CC0).
+- **Demo video.** The staged app in the video is not in this repository. The
+  video was made with [HyperFrames](https://hyperframes.heygen.com/) and
+  narrated with ElevenLabs on the Starter plan, which permits commercial use
+  of the output. Music: "Happy Beats / Business Moves Vol. 1" by Sascha Ende,
+  under the [ende.app standard license](https://ende.app/en/standard-license)
+  (CC BY 4.0, credited in the video). Sound effects: Kenney
+  ([interface](https://kenney.nl/assets/interface-sounds),
+  [impact](https://kenney.nl/assets/impact-sounds),
+  [UI](https://kenney.nl/assets/ui-audio) and
+  [casino](https://kenney.nl/assets/casino-audio) packs, CC0).
 
 ## Appendix: how the numbers were measured
 
@@ -229,9 +237,12 @@ for d in .kiro/specs/*/; do
 done
 grep -l '^inclusion: always' .kiro/steering/*.md          # 4 files
 ls .kiro/hooks                                           # 2 files
-ls .kiro/skills | wc -l                                  # 30
+find .kiro/skills -mindepth 1 -maxdepth 1 -type d | wc -l  # 29 folders
+find .kiro/skills -mindepth 1 -maxdepth 1 -type l          # .kiro/skills/brag (symlink)
 git ls-files '*.property.test.ts' | wc -l                # 129
 git log --oneline | wc -l                                # 269
 git log -i --grep=claude --oneline | wc -l               # 9
 git log --reverse --format=%ad --date=short | head -1    # 2026-11-24
+gh issue list --repo rfxlamia/ce --state all --limit 30 --json body \
+  -q '[.[] | select(.body | test("Generated by \\[?Claude Code"))] | length'  # 7
 ```

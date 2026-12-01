@@ -348,12 +348,12 @@ are in the [technical assessment](./TECHNICAL_ASSESSMENT.md).
 
 The full write-up is in [How Kiro was used](./KIRO.md). In short:
 
-- Kiro IDE and Kiro CLI executed most issues (owner's account) from 17 specs
-  in [`.kiro/specs/`](../.kiro/specs/), guided by five steering files and two
+- Kiro IDE and Kiro CLI executed most issues (owner's account) from the specs
+  in [`.kiro/specs/`](../.kiro/specs/), guided by the steering files and two
   agent hooks (typecheck and tests on save, a SPEC review when the agent
   stops).
-- 129 property test files check invariants that the specs define as numbered
-  properties.
+- Property tests (fast-check) check invariants that the specs define as
+  numbered properties.
 - Claude Code was used for issue triage, the `SPEC.md` discussion and spec
   review before approval (owner's account). The repository does not attribute
   each feature to a tool.

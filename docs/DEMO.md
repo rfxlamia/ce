@@ -343,7 +343,7 @@ The submission video runs 67 seconds. It tells one story: a pull request
 declares a Claim, the tests pass, and CE finds that nobody can reach the Pay
 button.
 
-| Time | Beat | What is real |
+| Time | Beat | Source of what is shown |
 | --- | --- | --- |
 | 0:00 to 0:19 | Hook: tests green, build green, and the Pay button is gone | Screen recording of the staged app |
 | 0:19 to 0:27 | Pull request #7 declares one Claim under `## Claims`; CE reads it as a declared Claim; `checks_adequate` is 0.04, so Evidence is required | Values from the live run |
