@@ -153,18 +153,18 @@ Tasks marked **[MANUAL]** need a human or a repository administrator. A coding a
   - Run `npm ci`, `npm run typecheck`, `npm test` and `npm run build` at the repository root and confirm exit code 0 with the committed lockfile.
 
 - [ ] 10. **[MANUAL]** Put the Site live and close issue #17 (human or repository administrator; not for a coding agent)
-  - [~] 10.1 **[MANUAL, repository administrator]** Enable GitHub Pages with source "GitHub Actions"
+  - [ ] 10.1 **[MANUAL, repository administrator]** Enable GitHub Pages with source "GitHub Actions"
     - Run once, before the first Pages workflow run: `gh api -X POST repos/rfxlamia/ce/pages -f build_type=workflow`, or enable it under Settings, Pages
     - The workflow `GITHUB_TOKEN` cannot do this. Without it, `deploy-pages` fails
     - Merge the pull request to `main` so the Pages workflow runs (or start it with `workflow_dispatch`)
     - _Requirements: 11.12, 11.13, 12.1_
 
-  - [~] 10.2 **[MANUAL, maintainer]** Confirm `pages: read` is enough for the `build` job on the first run
+  - [ ] 10.2 **[MANUAL, maintainer]** Confirm `pages: read` is enough for the `build` job on the first run
     - Check that the `configure-pages` step in the first Pages workflow run passes with `pages: read`
     - If it fails on permissions, change the `build` job to `pages: write`, update the permissions test in 6.5, and record the change in the pull request as a design change
     - _Requirements: 11.5_
 
-  - [~] 10.3 **[MANUAL, maintainer]** Verify the live Site at `https://rfxlamia.github.io/ce/` in a real browser
+  - [ ] 10.3 **[MANUAL, maintainer]** Verify the live Site at `https://rfxlamia.github.io/ce/` in a real browser
     - Raw `GET` returns 200 with a `<title>`, the `#root` container and the bundle reference under `/ce/`; the rendered page (after scripts run) has exactly one `<h1>` (R12.2)
     - Every JavaScript and CSS asset returns 200 under `/ce/`, and the favicon request stays inside the prefix (R12.3, R12.4)
     - No uncaught error, no `console.error`, no failed network request (R12.5)
@@ -173,12 +173,12 @@ Tasks marked **[MANUAL]** need a human or a repository administrator. A coding a
     - Playwright MCP may be used for inspection
     - _Requirements: 8.9, 8.13, 12.2, 12.3, 12.4, 12.5, 12.6, 12.7_
 
-  - [~] 10.4 **[MANUAL, maintainer]** Post the Verification_Record on issue #17 and close it
+  - [ ] 10.4 **[MANUAL, maintainer]** Post the Verification_Record on issue #17 and close it
     - Comment on issue #17 with the Public_URL and the observed result of each of Requirement 12 criteria 1 to 7, including that an administrator enabled Pages
     - Confirm the issue checklist items map as in Requirement 14, then close the issue. Closing does not depend on CE running on the Site (R13.2 to R13.4 of the journal stay out of scope)
     - _Requirements: 12.1, 12.8, 14.1, 14.2, 14.3, 14.4, 14.5, 14.6, 14.7, 14.8_
 
-- [~] 11. Final checkpoint - Ensure all tests pass
+- [ ] 11. Final checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
 ## Notes

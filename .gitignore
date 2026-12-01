@@ -37,3 +37,5 @@ agent/
 .ua/
 # Vitest output
 .vitest/
+/.kiro/specs
+/.kiro/specs/landing-page-skeleton
