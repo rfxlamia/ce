@@ -1,16 +1,302 @@
+<div align="center">
+
+<img src="docs/img/logo-transparent.png" alt="Continuous Evidence logo: the letters CE in blue rounded lettering above the words 'continuous evidence'" width="160">
+
 # Continuous Evidence
 
-Automated verification that produces inspectable **runtime evidence** for
-software changes — when existing checks do not already provide sufficient
-evidence, and without duplicating them.
+**Runtime evidence for the changes your tests don't cover.**
+
+Continuous Evidence (CE) decides whether a Change needs additional runtime
+proof and, when it does, drives a real browser to produce screenshots and a
+report you can inspect.
+
+[![CI](https://github.com/rfxlamia/ce/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/rfxlamia/ce/actions/workflows/ci.yml)
+[![npm version](https://img.shields.io/npm/v/continuous-evidence)](https://www.npmjs.com/package/continuous-evidence)
+[![License: MIT](https://img.shields.io/github/license/rfxlamia/ce)](./LICENSE)
+[![Node.js version](https://img.shields.io/node/v/continuous-evidence)](./packages/ce/package.json)
+
+**[See the sample report](https://rfxlamia.github.io/ce/sample-report/)** ·
+**[Live demo app](https://rfxlamia.github.io/ce/demo/)** ·
+**[Project site](https://rfxlamia.github.io/ce/)** ·
+**[npm package](https://www.npmjs.com/package/continuous-evidence)** ·
+**[Documentation](#documentation)**
+
+</div>
+
+| Release | Runtime surface | Outcomes | Live runs need |
+| :---: | :---: | :---: | :---: |
+| `0.1.1` on npm, Action `@v0` | `browser_ui` (Chromium) | `SKIPPED` · `EVIDENCED` · `UNSUPPORTED` · `ERROR` | Node.js 22.12+ and a Jev API key |
+
+> [!IMPORTANT]
+> The public sample report is a **replay**. The browser run is real (Chromium
+> against the built demo app), but the classifier answers are scripted or
+> recorded, not a live Jev run. See [Project evidence](#project-evidence).
+
+### Start here
+
+| I want to... | Go to |
+| --- | --- |
+| **See it work in a minute** | [Sample report](https://rfxlamia.github.io/ce/sample-report/) (recorded) and [demo app](https://rfxlamia.github.io/ce/demo/) |
+| **Understand the idea** | [The problem](#the-problem), then [How it works](#how-it-works) |
+| **Judge the engineering** | [Hackathon overview](./docs/HACKATHON.md), [Architecture](./docs/ARCHITECTURE.md), [Technical assessment](./docs/TECHNICAL_ASSESSMENT.md) |
+| **Run it on my project** | [Try it without an API key](#try-it-without-an-api-key), [Quick start](#quick-start), [GitHub Action](#github-action) |
+| **Know what it cannot do yet** | [Known limitations](#known-limitations) |
 
 Read [`SPEC.md`](./SPEC.md) for the full v0 specification.
 Milestone 4 feature freeze: [`docs/decisions/0011-feature-freeze-m4.md`](./docs/decisions/0011-feature-freeze-m4.md).
 
-## Status
+## What is Continuous Evidence?
 
-`v0.1` — specification frozen for the MVP; implementation spike in progress
-(Milestone 1: *Prove the Concept*).
+A pull request can pass every automated Check and still leave one question
+open: does the changed feature work when someone runs the app? CE reads what
+already describes the Change (the diff, the pull request text, commit
+messages, test results) and asks whether the passing Checks really show the
+Change working. If they do, CE steps aside. If they do not, CE opens the app
+in a browser, tries the behavior, and saves what it saw.
+
+Technically, CE is a Node.js CLI and a GitHub Action over one pipeline:
+config, context, assessment, capability runtime, evidence bundle. A hosted
+classifier (Jev) answers bounded questions with probabilities. Deterministic
+code combines them and resolves exactly one of four Outcomes: `SKIPPED`,
+`EVIDENCED`, `UNSUPPORTED` or `ERROR` ([SPEC §7.1](./SPEC.md)).
+
+<details>
+<summary><strong>Core terms</strong> (SPEC §3.2), used the same way in every document</summary>
+
+| Term | Meaning |
+| --- | --- |
+| **Change** | The software change that is the reason verification is performed. |
+| **Subject** | The software, component or runtime behavior that is observed. |
+| **Claim** | A statement about the behavior expected from the Change. |
+| **Check** | A verification that already exists, such as unit tests, integration tests or builds. |
+| **Assessment** | The determination of whether the Change requires additional runtime Evidence. "Not required" is a valid result. |
+| **Evidence** | Proof obtained from runtime observation that can be inspected to evaluate a Claim. It is the primary CE output. |
+
+</details>
+
+## The problem
+
+Imagine a Change that touches a dropdown and the modal that contains it. The
+build passes and the unit tests pass, but none of them renders the dropdown
+open inside the modal, so none of them shows whether the list is visible or
+clipped. [SPEC §3.4](./SPEC.md) describes exactly this case.
+
+| Term | In this example |
+| --- | --- |
+| **Change** | A pull request that touches a dropdown and its modal |
+| **Subject** | The Settings modal in the running app |
+| **Claim** | The dropdown list is fully visible inside the modal |
+| **Check** | Build and unit tests pass, but none renders the open dropdown |
+| **Assessment** | Existing Checks are inadequate, so runtime Evidence is warranted |
+| **Evidence** | Screenshots and a step timeline from a real browser |
+
+[`examples/demo-app`](./examples/demo-app) reproduces it. Its Settings modal
+has two dropdowns: the theme list flows inside the modal, while the language
+list is positioned below a container with `overflow: hidden`, so it is clipped
+by design. A passing build and passing unit tests do not show which of the two
+a user sees.
+
+The opposite case is just as real. A calculation Change that deterministic
+tests already cover may need nothing more, and `SKIPPED` is a valid result
+([SPEC §3.4](./SPEC.md)). Verifying every Change by hand is inefficient, and
+running a general-purpose agent on every Change adds cost, latency and
+complexity ([SPEC §1.2](./SPEC.md)).
+
+This is an illustration from the specification and the demo app. It is not a
+measurement of how often the gap occurs.
+
+## The solution
+
+CE fills the gap selectively, and it complements the verification you already
+have.
+
+| 1. Assess | 2. Run only if needed | 3. Record |
+| --- | --- | --- |
+| Read the Change and existing Check results. Decide whether runtime Evidence is warranted. | Drive Chromium through a bounded loop, only when a capability covers the surface. | Write `run.json`, `report.html` and screenshots that anyone can inspect. |
+
+In detail:
+
+- It **assesses** the Change first: is runtime Evidence warranted, given the
+  Claims and the existing Checks?
+- It **runs a browser only when needed** and when a capability exists for the
+  surface the Change affects. In v0 that surface is `browser_ui`.
+- It **does not replace** builds, unit tests, integration tests or
+  deployments ([SPEC §4.4](./SPEC.md)). It reads Check results (JUnit XML and
+  test-file patches in the diff) so it does not repeat what they already show.
+- It is **advisory by default**: the exit code is 0 unless `output.fail-on`
+  lists the condition.
+
+| Outcome | Meaning | Default exit code | Written to the run directory |
+| --- | --- | --- | --- |
+| `SKIPPED` | The Assessment found that additional Evidence is not required. | 0 | `run.json`, `report.html`, no screenshots |
+| `EVIDENCED` | Runtime Evidence was collected. The final state is `reached` or `not_reached`. | 0 (3 for `not_reached` when `output.fail-on` lists `evidenced-not-reached`) | `run.json`, `report.html`, screenshots, step timeline |
+| `UNSUPPORTED` | Evidence was required, but no capability covers the dominant surface. | 0 (2 when `output.fail-on` lists `unsupported`) | `run.json`, `report.html`, no screenshots |
+| `ERROR` | The CE process failed to complete. | 1 | A minimal bundle |
+
+`EVIDENCED` means Evidence was collected. It does not mean the Claim is proven
+([SPEC §5.6](./SPEC.md)).
+
+## How it works
+
+```mermaid
+flowchart TD
+  chg["Change: diff, pull request text, commits, declared Claims"] --> ctx["Context: redact, budget, Claim candidates"]
+  chk["Existing Checks: JUnit results, test-file patches"] --> ctx
+  ctx --> asm["Assessment: Jev probabilities and deterministic thresholds"]
+  asm --> req{"Evidence required?"}
+  req -- "no" --> res
+  req -- "yes" --> cap{"Capability for the dominant surface?"}
+  cap -- "no" --> res
+  cap -- "yes: browser_ui" --> rt["Runtime: bounded observe, decide, execute loop"]
+  rt --> res
+  err["Failure in any stage (StageError)"] --> res
+  res["resolveOutcome in outcome/resolve.ts"] --> out["SKIPPED, EVIDENCED, UNSUPPORTED or ERROR"]
+  out --> bun["Evidence bundle: run.json, report.html, screenshots"]
+  classDef input fill:#dbeafe,stroke:#1d4ed8,color:#1e3a8a
+  classDef step fill:#f1f5f9,stroke:#475569,color:#0f172a
+  classDef gate fill:#fef9c3,stroke:#a16207,color:#713f12
+  classDef decider fill:#e0e7ff,stroke:#4338ca,color:#1e1b4b
+  classDef result fill:#dcfce7,stroke:#15803d,color:#14532d
+  classDef failure fill:#fee2e2,stroke:#b91c1c,color:#7f1d1d
+  class chg,chk input
+  class ctx,asm,rt step
+  class req,cap gate
+  class res decider
+  class out,bun result
+  class err failure
+```
+
+| Stage | What it does | Module |
+| --- | --- | --- |
+| Config | Loads and validates `ce.yml` | [`config/`](./packages/ce/src/config) |
+| Context | Redacts, budgets and splits the Change into Claim candidates | [`context/`](./packages/ce/src/context) |
+| Assessment | Scores Claims against Checks with Jev, applies thresholds | [`assessment/`](./packages/ce/src/assessment) |
+| Runtime | Bounded observe, decide, execute loop in Chromium | [`runtime/`](./packages/ce/src/runtime) |
+| Outcome | Resolves exactly one Outcome in code | [`outcome/`](./packages/ce/src/outcome) |
+| Evidence | Writes `run.json`, `report.html`, summaries | [`evidence/`](./packages/ce/src/evidence) |
+
+The classifier never decides the Outcome. It returns probabilities, and
+[`resolveOutcome`](./packages/ce/src/outcome/resolve.ts) applies eight ordered
+rules in code. A failure in any stage becomes an `ERROR` with a minimal bundle
+instead of an unhandled exception. Details are in
+[docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md).
+
+## Architecture at a glance
+
+```mermaid
+flowchart LR
+  user["Developer or CI"] --> cli["ce CLI (packages/ce)"]
+  gha["GitHub Action (action/)"] -- "spawns the bundled CLI" --> cli
+  cli --> pipe["run(): config, context, assessment, runtime, evidence"]
+  pipe -- "bounded questions" --> jev[("Jev classifier via OpenRouter")]
+  pipe --> chr["Chromium via Playwright"] --> subj["Subject: your web app"]
+  pipe --> out[("Run directory: run.json, report.html, screenshots")]
+  gha --> gh[("GitHub: artifact, PR comment, optional ce-evidence branch")]
+  classDef actor fill:#dbeafe,stroke:#1d4ed8,color:#1e3a8a
+  classDef core fill:#f1f5f9,stroke:#475569,color:#0f172a
+  classDef external fill:#fef3c7,stroke:#b45309,color:#78350f
+  classDef store fill:#dcfce7,stroke:#15803d,color:#14532d
+  class user,gha actor
+  class cli,pipe core
+  class jev,chr,subj external
+  class out,gh store
+```
+
+| Layer | Technology |
+| --- | --- |
+| Language and runtime | TypeScript on Node.js 22.12 or newer |
+| Packaging | npm workspaces |
+| Browser | Playwright, Chromium only |
+| Configuration | zod schemas, generated JSON Schema |
+| Tests | vitest and fast-check |
+| Classifier | Jev, reached through OpenRouter |
+
+See [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) for the component diagram,
+the sequence of a run and the security boundaries.
+
+## Why Continuous Evidence is different
+
+| Differentiator | What it means |
+| --- | --- |
+| **Context-aware Assessment** | CE uses the Change itself and the existing Check results. It needs no special metadata, and Claims can come from the pull request description or a `Claims` section ([ADR 0002](./docs/decisions/0002-declared-claims-section.md)). |
+| **Evidence only when warranted** | This is the design objective, and `SKIPPED` is a first-class result. Whether the Assessment achieves it on real pull requests is not yet demonstrated: see [Known limitations](#known-limitations). |
+| **Bounded runtime actions** | The loop chooses among options built from elements it observed, refuses anything outside the target origin (including redirects), fills fields only from configured fixture keys, and stops after a step or time budget (12 steps and 90 seconds by default). |
+| **Classifier decisions are separate from Outcomes** | Jev chooses among options and never writes text. Only `outcome/resolve.ts` may produce an Outcome, and architecture tests enforce that rule. |
+| **Inspectable Evidence** | Each run writes `run.json` (schema version 3, with a published JSON Schema), a self-contained `report.html`, screenshots and a call log that holds hashes and probabilities, not state text. |
+| **Safeguards enforced by tests** | Module boundaries, the single Outcome decider and the rule that `run()` never throws are checked in CI. |
+
+### What CE does, and what Jev does
+
+| CE (deterministic code) | Jev (hosted classifier) |
+| --- | --- |
+| Context resolution, redaction and budgeting | Whether a candidate is a behavior Claim |
+| Claim candidate extraction without generating text | Whether it is observable at runtime |
+| Deterministic threshold combination | Whether existing Checks are adequate |
+| Bounded runtime and its action guards | Which surface the Claim affects |
+| Outcome resolution | Which option moves the page toward the Claim |
+| Evidence bundle, report and PR comment | Whether the final state was reached |
+| Secret handling and architecture checks | |
+
+A neutral comparison with automated tests, full E2E suites, visual regression
+and general-purpose AI browser agents is in
+[docs/HACKATHON.md](./docs/HACKATHON.md#differentiation-matrix).
+
+## Project evidence
+
+Verified on 2026-12-01.
+
+| Evidence | Where | Nature |
+| --- | --- | --- |
+| Project site | [rfxlamia.github.io/ce](https://rfxlamia.github.io/ce/) | Live landing page |
+| Demo app | [rfxlamia.github.io/ce/demo](https://rfxlamia.github.io/ce/demo/) | Live. Built from `examples/demo-app`, the Subject used by the sample report |
+| Sample report | [rfxlamia.github.io/ce/sample-report](https://rfxlamia.github.io/ce/sample-report/) | **Recorded** classifier answers with a real Chromium run, generated by [`generate-sample-report.ts`](./packages/ce/src/sample-report/generate-sample-report.ts) |
+| npm package | [continuous-evidence](https://www.npmjs.com/package/continuous-evidence) | Version 0.1.1 is `latest`. Published from GitHub Actions with a provenance attestation |
+| Release | [v0.1.1](https://github.com/rfxlamia/ce/releases/tag/v0.1.1) | Tagged release. The `v0` Action tag points to the same commit |
+| CI | [ci.yml runs](https://github.com/rfxlamia/ce/actions/workflows/ci.yml) | Linux, Node 22.12.0, 24.x and 26.x, plus a tarball smoke test. The badge above shows the current state |
+| Dogfooding | [`.github/workflows/ce.yml`](./.github/workflows/ce.yml) | The Action runs on this repository's pull requests. A specific pull request comment is not linked here because it could not be verified when this page was written |
+| Evaluation records | [`docs/journal/v0.0/`](./docs/journal/v0.0/) | Historical measurements with stated limits. See [Known limitations](#known-limitations) |
+
+### What the sample report shows
+
+```mermaid
+flowchart LR
+  s1["Step 1: click Open settings"] --> s2["Step 2: click Choose theme"] --> s3["Step 3: done, not executed. Stop reason: reached"]
+  classDef step fill:#f1f5f9,stroke:#475569,color:#0f172a
+  classDef result fill:#dcfce7,stroke:#15803d,color:#14532d
+  class s1,s2 step
+  class s3 result
+```
+
+| Item | Recorded value |
+| --- | --- |
+| Outcome | `EVIDENCED` |
+| Claim c1 | "the theme dropdown is fully visible inside the settings modal" |
+| `runtime_observable` | 0.95 |
+| `checks_adequate` | 0.05 |
+| `state_reached` | 0.93 |
+
+These numbers are recorded answers, not a live measurement.
+
+> [!NOTE]
+> **Recorded versus live.** In the sample report, the Assessment answers are
+> scripted stubs, the step decisions replay recordings of earlier Jev answers,
+> and the final-image answers are fixed test values. The page itself says it
+> is not a live Jev run. A live run needs an API key; see
+> [docs/DEMO.md](./docs/DEMO.md), Path B.
+
+## Try it without an API key
+
+> [!TIP]
+> Steps 1 and 2 need only a browser. Step 3 needs Node.js but no API key.
+
+1. Open the [sample report](https://rfxlamia.github.io/ce/sample-report/). It
+   shows the Outcome, the Claim, the Assessment numbers, the step timeline with
+   the alternatives considered, the final screenshot and the raw `run.json`.
+2. Open the [demo app](https://rfxlamia.github.io/ce/demo/) to see the Subject
+   that the report describes.
+3. To regenerate the sample report on your machine, or to run the `SKIPPED`
+   and `UNSUPPORTED` scenarios, follow Path A in
+   [docs/DEMO.md](./docs/DEMO.md). Those commands read no API key.
 
 ## Quick start
 
@@ -44,13 +330,96 @@ npx continuous-evidence init
 > unrelated `ce` package on npm, not to CE. Install `continuous-evidence`
 > first, as shown above, or run `npx continuous-evidence <command>`.
 
+For a guided walkthrough, including a path that needs no API key, see
+[docs/DEMO.md](./docs/DEMO.md).
+
+## Status
+
+Last verified on 2026-12-01 against the repository, the npm registry and the
+public GitHub pages.
+
+| Fact | Status |
+| --- | --- |
+| **Package** | `continuous-evidence` **0.1.1** is the `latest` version on npm. Published from GitHub Actions through trusted publishing, with a provenance attestation. |
+| **GitHub Action** | `rfxlamia/ce@v0`. The `v0` tag points to the same commit as the `v0.1.1` release. |
+| **Public site and demo** | Deployed with GitHub Pages ([`pages.yml`](./.github/workflows/pages.yml)). |
+| **Scope** | Browser-first v0. `browser_ui` is the only supported runtime surface ([SPEC §5](./SPEC.md)). |
+| **Feature freeze** | Milestone M4 is under the freeze recorded in [ADR 0011](./docs/decisions/0011-feature-freeze-m4.md). Defect fixes, tests and documentation are allowed; new Outcomes, surfaces, questions, configuration keys, Action inputs and `run.json` fields are not. |
+| **Specification** | SPEC v0.1. Its section 2 (Terminology) is still a placeholder, and the Core Terms are defined in section 3.2. |
+
+Component status:
+
+
+| Area | Status | Notes |
+| --- | --- | --- |
+| `ce run`, `ce init`, `ce eval`, programmatic `run()` | Implemented | [`packages/ce/src/cli.ts`](./packages/ce/src/cli.ts) |
+| `ce.yml` configuration with a JSON Schema | Implemented | [`schemas/ce.schema.json`](./schemas/ce.schema.json) |
+| `run.json` evidence record with a JSON Schema | Implemented | [`schemas/run.schema.json`](./schemas/run.schema.json) |
+| Offline `report.html` | Implemented | Self-contained, loads no network resource |
+| GitHub Action: PR comment, artifact, outputs | Implemented | [GitHub Action](#github-action) |
+| Opt-in screenshot publishing (`publish: branch`) | Implemented, opt-in | Rendering in private repositories is unverified |
+| Chromium capability for `browser_ui` | Implemented | The only runtime surface in v0 |
+| Direct `typesafe` classifier provider | Experimental | Unverified ([issue #25](https://github.com/rfxlamia/ce/issues/25)) |
+| Selectivity of the Assessment on real pull requests | Under measurement | See [Known limitations](#known-limitations) |
+| Sign-in before the loop starts | Planned, open issue | [#65](https://github.com/rfxlamia/ce/issues/65) |
+| Structured JSON state for classifier requests | Planned, open issue | [#32](https://github.com/rfxlamia/ce/issues/32) |
+| Additional classifier providers | Planned, open issues | [#90](https://github.com/rfxlamia/ce/issues/90), [#95](https://github.com/rfxlamia/ce/issues/95) |
+| Other runtime surfaces (HTTP API, CLI, native) | Planned | A v0 limitation, not a statement that those Changes need no Evidence (SPEC §5.5) |
+
+Open issues are proposals, not commitments. No dates are promised.
+
+## Known limitations
+
+> [!WARNING]
+> Read this section before relying on CE. The most important item is that
+> selectivity (evidence only when warranted) is **not yet demonstrated** on
+> real pull requests.
+
+| Limitation | Detail |
+| --- | --- |
+| **One runtime surface** | Only `browser_ui` (Chromium through Playwright) is supported. When Evidence is required for a Change whose dominant surface is something else, the Outcome is `UNSUPPORTED` (SPEC §5.5). |
+| **External classifier required** | Live runs need Jev through OpenRouter and an `OPENROUTER_API_KEY`. v0 has no keyless mode. The direct `typesafe` provider is unverified. Images travel through a separate JSON transport because the SDK sends them as multipart, which OpenRouter rejects; the exit plan is documented in [`jev/gateway.ts`](./packages/ce/src/jev/gateway.ts). |
+| **Selectivity is not yet demonstrated** | Historical records from 2026-11-26 ([`eval-calibration-precision.md`](./docs/journal/v0.0/eval-calibration-precision.md), 30 pull requests, one repeat, one repository) show documentation, CI and lockfile changes ending `SKIPPED` 10 of 10 times, but pull requests that change application source ending `SKIPPED` 1 of 20 times, with 90 of 93 Claims flagged. The earlier [troupe record](./docs/journal/v0.0/eval-calibration-troupe.md) flagged about 85% of all Claims. These records pre-date the work tracked in issues #38 (uncertainty band, [ADR 0006](./docs/decisions/0006-flip-capable-uncertainty-band.md)) and #39 (Check input), so they are not a statement about the current build. Re-measurement is pending and the default thresholds are unchanged. |
+| **Existing-Check input is limited** | CE judges whether Checks cover a Claim from JUnit test names and test-file patches in the diff only. See [CI requirements](#ci-requirements). |
+| **`EVIDENCED` is not proof** | It records that Evidence was collected. The final state may be `not_reached`, and the default exit code stays 0 unless `output.fail-on` says otherwise. |
+| **Requirements for live runs** | Node.js 22.12 or newer, Chromium (`npx playwright install chromium`) and a Jev API key. |
+| **Environments** | CI runs on Linux (Ubuntu) only. macOS and Windows have no automated coverage. The `target.start` mode stops the Subject through POSIX process groups, so behavior on native Windows is unverified. WSL2 is a reasonable choice for contributors. |
+| **No sign-in flows** | The loop starts from the configured URL ([#65](https://github.com/rfxlamia/ce/issues/65)). |
+| **Runtime judgments can be wrong** | The classifier reads page structure, visible text and one final screenshot. ADRs [0003](./docs/decisions/0003-page-text-in-decision-state.md), [0004](./docs/decisions/0004-final-image-on-start-page.md), [0008](./docs/decisions/0008-blank-first-page-error.md), [0009](./docs/decisions/0009-final-image-signal-wins.md) and [0010](./docs/decisions/0010-no-progress-stop.md) record failures found while CE ran on this repository and the changes that followed. |
+| **Recorded sample** | The public sample report is a replay (see [Project evidence](#project-evidence)). |
+| **Published screenshots are permanent** | See the warning under [Publishing screenshots](#publishing-screenshots-publish-branch). |
+| **Security boundaries** | Read the `pull_request_target` warning under [CI requirements](#ci-requirements) and [docs/TECHNICAL_ASSESSMENT.md](./docs/TECHNICAL_ASSESSMENT.md) for the full list of open findings. |
+
+## Documentation
+
+| Document | Audience | Purpose |
+| --- | --- | --- |
+| [docs/HACKATHON.md](./docs/HACKATHON.md) | Judges, reviewers | Submission overview, innovation, differentiation matrix, FAQ |
+| [docs/DEMO.md](./docs/DEMO.md) | Judges, evaluators | Reproducible demonstration: no-key path, live path, video script |
+| [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) | Engineers, contributors | System context, components, workflow, security boundaries, extensibility |
+| [docs/TECHNICAL_ASSESSMENT.md](./docs/TECHNICAL_ASSESSMENT.md) | Engineers, security reviewers | Findings, risks and their current status |
+| [SPEC.md](./SPEC.md) | Everyone | Normative specification v0.1 |
+| [docs/decisions/](./docs/decisions/) | Contributors | Architecture decision records (0001 to 0011) |
+| [docs/journal/v0.0/](./docs/journal/v0.0/) | Contributors | Design, requirements and evaluation records |
+| [.kiro/specs/](./.kiro/specs/) | Contributors | Feature specifications driven by Kiro |
+| [Releasing](#releasing) | Maintainers | Maintainer runbook |
+
 ## Repository layout
 
 ```
 ce/
-├── SPEC.md              # Continuous Evidence SPEC v0.1
-├── packages/ce/         # CE core + CLI (TypeScript, Node.js)
-└── examples/demo-app/   # Minimal web app used as the spike's verification target
+├── SPEC.md              # Continuous Evidence SPEC v0.1 (normative)
+├── packages/ce/         # continuous-evidence: core + CLI (TypeScript, Node.js)
+├── action/              # GitHub Action source; the bundle is committed in action/dist
+├── action.yml           # GitHub Action metadata (node24)
+├── apps/site/           # React landing page, deployed with GitHub Pages
+├── examples/demo-app/   # Minimal web app used as the Subject (knows nothing about CE)
+├── schemas/             # Generated JSON Schemas for ce.yml and run.json
+├── fixtures/            # Labelled datasets for `ce eval`
+├── docs/                # Guides, ADRs, engineering journal, plans
+├── scripts/             # Build, packaging and release helpers
+├── spike/               # Early experiments with Jev providers
+└── .kiro/               # Kiro steering, hooks, settings and specifications
 ```
 
 The monorepo uses plain npm workspaces — no build orchestration framework.
@@ -110,6 +479,42 @@ of the base branch.
   If the workflow does not do this, the run records the Git provider as
   `used` with the reason `head-missing`. That reason marks a run whose diff
   was taken from the wrong commit.
+
+> [!WARNING]
+> **`pull_request_target` runs with privileges. Do not combine it with
+> pull request code.**
+>
+> - The event runs in the context of the base repository. The job can receive
+>   repository secrets and a token that may have write permissions, even for
+>   a pull request from a fork.
+> - Checking out the pull request head commit, as shown above, and then
+>   running anything from it lets the pull request author execute code with
+>   those privileges. Install scripts (`npm ci`), `npm run` scripts, test code,
+>   a `ce.yml` or `.env` file from the checkout, and the `target-start` command
+>   all count. GitHub's security guidance calls this the "pwn request" pattern.
+> - CE reads its configuration from the working directory, loads a `.env` file
+>   there when it runs as a CLI, and starts the Subject through a shell. In
+>   this setup, treat CE as a program that runs untrusted code.
+> - Setting `persist-credentials: false` on `actions/checkout` removes one
+>   place where a token can be read. It does not make the pattern safe:
+>   secrets in step environments, tokens passed as inputs, and caches stay
+>   reachable.
+> - Prefer the `pull_request` event. For pull requests from forks, GitHub
+>   withholds secrets and gives a read-only token, so CE has no classifier key
+>   and cannot post a comment there. This repository's own workflow reports
+>   that CE did not run on forks instead of switching to
+>   `pull_request_target`.
+> - If a privileged workflow is unavoidable, do not run pull request code in
+>   it. Run untrusted code in an unprivileged workflow, pass validated data as
+>   artifacts, and let a separate privileged `workflow_run` workflow consume
+>   only that data. Protected environments with required reviewers add a human
+>   gate.
+> - The sample workflows in this README use version tags and default checkout
+>   credentials for brevity. In your own workflows, pin actions to full commit
+>   SHAs and set `persist-credentials: false`. This repository's workflows do
+>   both.
+>
+> See GitHub Security Lab, [Preventing pwn requests](https://securitylab.github.com/resources/github-actions-preventing-pwn-requests/).
 
 - **`context.checks`** (JUnit XML): the value must be a path or glob
   relative to the working directory. An absolute path, such as
