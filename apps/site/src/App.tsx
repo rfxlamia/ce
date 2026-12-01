@@ -92,7 +92,7 @@ export function App() {
           </div>
         </section>
         <section id="sample-report" aria-labelledby="sample-report-title">
-          <div className="frame split">
+          <div className="frame split split-stack">
             <h2 id="sample-report-title">Sample report</h2>
             <div className="prose">
               <ContactSheet />
@@ -101,7 +101,7 @@ export function App() {
           </div>
         </section>
         <section id="quick-start" aria-labelledby="quick-start-title">
-          <div className="frame split">
+          <div className="frame split split-flip">
             <h2 id="quick-start-title">Quick start</h2>
             <div className="prose">
               <p>

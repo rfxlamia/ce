@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { threshold } from '../lib/dither';
 import { onThemeChange, prefersReducedMotion, readPalette } from '../lib/theme';
 
@@ -8,9 +8,14 @@ interface DitherTypeProps {
 
 const CELL = 4;
 
-/** Words set in moving dither. It animates only while on screen, and stands still with reduced motion. */
+/**
+ * Words set in moving dither. It animates only while on screen, stands still with reduced motion,
+ * and has a pause button because the motion runs longer than 5 seconds.
+ */
 export function DitherType({ text }: DitherTypeProps) {
   const ref = useRef<HTMLCanvasElement>(null);
+  const [paused, setPaused] = useState(false);
+  const reduced = prefersReducedMotion();
 
   useEffect(() => {
     const canvas = ref.current;
@@ -24,7 +29,7 @@ export function DitherType({ text }: DitherTypeProps) {
     let frame = 0;
     let visible = false;
     let cancelled = false;
-    const still = prefersReducedMotion();
+    const still = reduced || paused;
 
     const buildMask = () => {
       const box = canvas.parentElement?.getBoundingClientRect();
@@ -109,7 +114,16 @@ export function DitherType({ text }: DitherTypeProps) {
       observer?.disconnect();
       cancelAnimationFrame(frame);
     };
-  }, [text]);
+  }, [text, reduced, paused]);
 
-  return <canvas ref={ref} className="dither-type" aria-hidden="true" />;
+  return (
+    <>
+      <canvas ref={ref} className="dither-type" aria-hidden="true" />
+      {reduced ? null : (
+        <button type="button" className="pause-motion" aria-pressed={paused} onClick={() => setPaused((p) => !p)}>
+          Pause wordmark animation
+        </button>
+      )}
+    </>
+  );
 }

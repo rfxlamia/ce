@@ -1,3 +1,9 @@
+/* Design reasons (owner to confirm; inferred from the Loupe reference in PRODUCT.md):
+   - Look: the page is a darkroom print. Dithered plates, the footer wordmark, the pointer grain and
+     the theme-change sweep share one dither texture, so the texture is the identity.
+   - Type: Schibsted Grotesk carries prose. Chivo Mono sets labels and machine terms (outcome names,
+     commands, file names, nav, captions), the way a contact sheet is annotated.
+   - Palette: neutral only, so the Evidence pictures carry the page. */
 /* Ink on paper with hairlines. Neutral only: black, white and greys. --live, a grey between the
    ink and the paper, marks whatever is live: the grain, the focus ring, the selection. */
 :root {
@@ -77,7 +83,9 @@ ul, ol { padding: 0; list-style: none; }
 img, svg, canvas { display: block; max-width: 100%; }
 a { color: inherit; text-decoration-color: var(--line-2); text-underline-offset: 0.2em; }
 a:hover { text-decoration-color: var(--ink); }
-button { font: inherit; color: inherit; letter-spacing: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+button { font: inherit; color: inherit; letter-spacing: inherit; background: none; border: 0; padding: 0; }
+a[href], button, summary, select, label[for], [role="button"], [role="tab"], [role="switch"] { cursor: pointer; }
+:disabled, [aria-disabled="true"] { cursor: not-allowed; }
 code, pre { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 
 ::selection { background: var(--live); color: var(--live-on); }

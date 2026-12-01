@@ -12,7 +12,11 @@ interface Speck {
   seed: number;
 }
 
-/** The pointer leaves a little grain on the paper. It draws only while grain is fading. */
+/**
+ * The pointer leaves a little grain on the paper. It draws only while grain is fading.
+ * Purpose: identity only. It is the same dither texture as the plates and carries no information, so it
+ * is hidden from assistive tech, skipped for touch, and off with reduced motion.
+ */
 export function Grain() {
   const ref = useRef<HTMLCanvasElement>(null);
 

@@ -1,6 +1,7 @@
 /* Buttons and links that look like buttons */
 .button,
 .bar-button {
+  min-height: 44px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -39,6 +40,7 @@
   color: var(--ink);
 }
 .snippet > button {
+  min-height: 44px;
   padding: 0.65rem 1rem;
   border-top: 1px solid var(--line-2);
   border-right: 1px solid var(--line-2);
@@ -48,6 +50,7 @@
 }
 .snippet > button:hover { background: var(--wash); }
 .snippet > [aria-live] {
+  min-height: 44px;
   display: flex;
   align-items: center;
   padding-inline: 14px;
@@ -57,6 +60,9 @@
   color: var(--ink-2);
 }
 
+/* Pause control for the footer wordmark */
+.pause-motion { margin-top: 12px; min-height: 44px; padding: 0.4rem 0.75rem; border: 1px solid var(--line-2); border-radius: 6px; font-family: var(--mono); font-size: 12.5px; color: var(--muted); }
+.pause-motion:hover, .pause-motion[aria-pressed="true"] { color: var(--ink); border-color: var(--ink-2); }
 /* Outcome tabs */
 [role="tablist"] {
   display: inline-flex;
@@ -68,6 +74,7 @@
   background: var(--wash);
 }
 [role="tab"] {
+  min-height: 44px;
   padding: 0.55rem 0.95rem;
   border-radius: 5px;
   font-family: var(--mono);
