@@ -21,7 +21,7 @@ Evidence, with or without an API key.
 2. [Verification legend](#verification-legend)
 3. [Path A: no API key](#path-a-no-api-key)
 4. [Path B: live verification](#path-b-live-verification)
-5. [Proposed video script](#proposed-video-script)
+5. [Demo video](#demo-video)
 6. [Evidence to capture separately](#evidence-to-capture-separately)
 7. [Verified versus expected, at a glance](#verified-versus-expected-at-a-glance)
 
@@ -337,39 +337,50 @@ repository runs it on its own pull requests through
 [`ce.yml`](../.github/workflows/ce.yml). Forks get a notice instead, because
 GitHub withholds secrets from them.
 
-## Proposed video script
+## Demo video
 
-> [!NOTE]
-> A proposal. The public roadmap issue
-> [#50](https://github.com/rfxlamia/ce/issues/50) mentions a video under three
-> minutes. Check the length and format against the official submission rules.
+The submission video runs 67 seconds. It tells one story: a pull request
+declares a Claim, the tests pass, and CE finds that nobody can reach the Pay
+button.
 
-| Time | Beat | On screen |
+| Time | Beat | Source of what is shown |
 | --- | --- | --- |
-| 0:00 to 0:25 | Hook: a Change touches a dropdown in a modal, the tests are green, and nobody has seen it render | The demo app Settings modal; the clipped language list |
-| 0:25 to 0:40 | What CE is, in one sentence | README hero |
-| 0:40 to 1:25 | Walk the sample report: Outcome, Claim, Assessment numbers, step timeline with alternatives | Sample report sections |
-| 1:25 to 1:40 | Disclose it: real browser, recorded classifier answers | The banner and a short caption |
-| 1:40 to 2:05 | Contrast: the `SKIPPED` and `UNSUPPORTED` scenarios and why they differ | The A4 table, or test output if captured |
-| 2:05 to 2:30 | How it stays safe: classifier chooses, code decides, bounded actions | The "How it works" diagram |
-| 2:30 to 2:50 | Honest limitations and what comes next | README "Known limitations" |
-| 2:50 to 3:00 | Where to try it | Links to the demo and the repository |
+| 0:00 to 0:19 | Hook: tests green, build green, and the Pay button is gone | Screen recording of the staged app |
+| 0:19 to 0:27 | Pull request #7 declares one Claim under `## Claims`; CE reads it as a declared Claim; `checks_adequate` is 0.04, so Evidence is required | Values from the live run |
+| 0:27 to 0:43 | CE opens a browser; the classifier picks "Book the full exorcism" (0.46), then "Haunting history" (0.48); the Pay button is in the page (0.05) but not on the screen | Values from the live run; the browser footage is a replay of the same four steps |
+| 0:43 to 0:53 | 4 steps, 9.8 seconds, the screenshots and the `EVIDENCED` report | The live run's report and screenshots, in [`docs/demo-video/`](./demo-video/) |
+| 0:53 to 1:01 | End card: install commands and the repository | |
+| 1:01 to 1:07 | Built with Kiro: the SPEC review hook | `.kiro/hooks/spec-review.json` |
 
-**Five-minute live variant:** keep the same beats, add Path A3 (regenerate the
-report) after the report walkthrough, and use the remaining time for
-questions on the [architecture](./ARCHITECTURE.md).
+**What the video shows and what it does not.**
+
+- The run is live: `ce run` with the Jev classifier through OpenRouter, on
+  2026-12-01, with the Claim read from a pull request description through
+  `GITHUB_EVENT_PATH`.
+- CE runs headless and records screenshots, not video. The browser footage
+  replays the four steps CE took, at the same viewport, and is labeled as a
+  replay on screen.
+- The Subject is a staged booking app (Ghostbook) made for the video. It is
+  not in this repository. The run's Evidence bundle is: `run.json`, the
+  offline report, the screenshots and the pull request event are in
+  [`docs/demo-video/`](./demo-video/), so every number in the table above can
+  be checked.
+- In that run the loop worked on the pull request title, not the declared
+  Claim, because the title scored higher on `runtime_observable`
+  ([ADR 0005](./decisions/0005-claim-selection-score.md)). The video does not
+  say that CE tested the declared Claim.
+- CE does not decide that the Pay button is missing. It keeps the screenshot,
+  and a person reads it.
 
 ## Evidence to capture separately
 
-No screenshots are embedded in this documentation, and none were fabricated.
-These need a person to capture them:
+The [README](../README.md#project-evidence) embeds one screenshot: the comment
+that CE posted on pull request #99. These still need a person to capture them:
 
 - The sample report first screen and its Assessment table.
 - The step timeline, showing the alternatives and probabilities.
 - The final screenshot with the box highlight.
 - The terminal summary of a real `ce run` (four lines).
-- A pull request comment produced by CE on this repository. None is linked
-  because none could be verified when this guide was written.
 - A `SKIPPED` and an `UNSUPPORTED` report from the A4 scenarios, if a
   maintainer chooses to keep their run folders.
 - The Actions page showing a green CI run.
@@ -384,5 +395,5 @@ These need a person to capture them:
 | A3 regeneration commands | Mirrors CI. Not executed |
 | A4 end-to-end tests and their expected results | Expected from the test files. Not executed |
 | A1 behavior of the language dropdown | Expected from the CSS. Not executed |
-| Path B output, exit codes and run folder layout | Expected from the source. No live run was made |
+| Path B output, exit codes and run folder layout | A live run was made on 2026-12-01 against the staged app in the [demo video](#demo-video). Its bundle is in [`docs/demo-video/`](./demo-video/). Exit codes not checked |
 | Behavior on native Windows | Unverified |

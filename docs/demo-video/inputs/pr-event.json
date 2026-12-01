@@ -1,0 +1,17 @@
+{
+  "action": "opened",
+  "number": 7,
+  "pull_request": {
+    "number": 7,
+    "title": "Add promo code and haunting history to the booking dialog",
+    "body": "## Claims\n\n- After clicking \"Book the full exorcism\", the booking dialog shows the Pay button.\n",
+    "base": {
+      "ref": "main",
+      "sha": "f9c2d7c2ce6d362924847760f05e8fb6d857b5fb"
+    },
+    "head": {
+      "ref": "pr2-promo-code",
+      "sha": "0640952bfcba23d245262bb39bcc46d220b567f2"
+    }
+  }
+}

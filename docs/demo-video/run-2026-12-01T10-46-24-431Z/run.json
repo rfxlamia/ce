@@ -1,0 +1,855 @@
+{
+  "schemaVersion": "3",
+  "ceVersion": "0.1.1",
+  "jevModels": [
+    "typesafe/jev-1.14-20261014"
+  ],
+  "outcome": "EVIDENCED",
+  "outcomeReason": "evidence-collected",
+  "config": {
+    "version": 0,
+    "target": {
+      "url": "http://localhost:5199",
+      "start": "npm run dev -- --port 5199 --strictPort",
+      "ready": {
+        "path": "/",
+        "timeout": "30s"
+      }
+    },
+    "context": {
+      "base": "main",
+      "exclude": [
+        "package-lock.json"
+      ],
+      "checks": "junit.xml"
+    },
+    "assessment": {
+      "thresholds": {
+        "claim": 0.6,
+        "observable": 0.6,
+        "adequate": 0.7
+      },
+      "uncertainty-band": 0.1,
+      "on-uncertain": "evidence"
+    },
+    "runtime": {
+      "max-steps": 14,
+      "timeout": "3m",
+      "viewport": {
+        "width": 1280,
+        "height": 720
+      }
+    },
+    "jev": {
+      "provider": "openrouter",
+      "model": "typesafe/jev-1.14"
+    },
+    "output": {
+      "dir": ".ce/runs",
+      "fail-on": [
+        "error"
+      ]
+    }
+  },
+  "context": {
+    "change": {
+      "title": "Add promo code and haunting history to the booking dialog",
+      "description": "## Claims\n\n- After clicking \"Book the full exorcism\", the booking dialog shows the Pay button.\n",
+      "base": "main",
+      "head": "0640952bfcba23d245262bb39bcc46d220b567f2",
+      "files": [
+        {
+          "path": "index.html",
+          "status": "modified",
+          "provenance": {
+            "provider": "git",
+            "ref": "0640952bfcba23d245262bb39bcc46d220b567f2",
+            "location": "index.html"
+          }
+        },
+        {
+          "path": "src/styles.css",
+          "status": "modified",
+          "provenance": {
+            "provider": "git",
+            "ref": "0640952bfcba23d245262bb39bcc46d220b567f2",
+            "location": "src/styles.css"
+          }
+        },
+        {
+          "path": "src/main.ts",
+          "status": "modified",
+          "provenance": {
+            "provider": "git",
+            "ref": "0640952bfcba23d245262bb39bcc46d220b567f2",
+            "location": "src/main.ts"
+          }
+        },
+        {
+          "path": "src/promo.ts",
+          "status": "added",
+          "provenance": {
+            "provider": "git",
+            "ref": "0640952bfcba23d245262bb39bcc46d220b567f2",
+            "location": "src/promo.ts"
+          }
+        }
+      ],
+      "commits": 1,
+      "claims": [],
+      "provenance": [
+        {
+          "provider": "github",
+          "location": "title"
+        },
+        {
+          "provider": "github",
+          "location": "description"
+        },
+        {
+          "provider": "cli",
+          "location": "--base"
+        },
+        {
+          "provider": "github",
+          "location": "pull_request.head.sha"
+        }
+      ]
+    },
+    "candidates": [
+      {
+        "id": "c1",
+        "text": "After clicking \"Book the full exorcism\", the booking dialog shows the Pay button.",
+        "provenance": {
+          "provider": "github",
+          "location": "description#claims"
+        }
+      },
+      {
+        "id": "c2",
+        "text": "Add promo code and haunting history to the booking dialog",
+        "provenance": {
+          "provider": "github",
+          "location": "title"
+        }
+      }
+    ],
+    "checks": [
+      {
+        "name": "src/pricing.test.ts.quote &gt; charges no surcharge at dusk",
+        "status": "passed",
+        "provenance": {
+          "provider": "junit",
+          "location": "junit.xml"
+        }
+      },
+      {
+        "name": "src/pricing.test.ts.quote &gt; adds 12.5% at midnight",
+        "status": "passed",
+        "provenance": {
+          "provider": "junit",
+          "location": "junit.xml"
+        }
+      },
+      {
+        "name": "src/pricing.test.ts.quote &gt; adds 25% at 3 a.m.",
+        "status": "passed",
+        "provenance": {
+          "provider": "junit",
+          "location": "junit.xml"
+        }
+      },
+      {
+        "name": "src/pricing.test.ts.quote &gt; rounds the surcharge to whole dollars",
+        "status": "passed",
+        "provenance": {
+          "provider": "junit",
+          "location": "junit.xml"
+        }
+      },
+      {
+        "name": "src/pricing.test.ts.quote &gt; rejects an unknown service",
+        "status": "passed",
+        "provenance": {
+          "provider": "junit",
+          "location": "junit.xml"
+        }
+      },
+      {
+        "name": "src/pricing.test.ts.formatUsd &gt; prefixes a dollar sign",
+        "status": "passed",
+        "provenance": {
+          "provider": "junit",
+          "location": "junit.xml"
+        }
+      }
+    ],
+    "providers": [
+      {
+        "name": "git",
+        "status": "used"
+      },
+      {
+        "name": "github",
+        "status": "used"
+      },
+      {
+        "name": "cli",
+        "status": "used"
+      },
+      {
+        "name": "junit",
+        "status": "used"
+      }
+    ],
+    "truncated": [],
+    "redactions": []
+  },
+  "claims": [
+    {
+      "id": "c1",
+      "text": "After clicking \"Book the full exorcism\", the booking dialog shows the Pay button.",
+      "probability": null,
+      "provenance": {
+        "provider": "github",
+        "location": "description#claims"
+      }
+    },
+    {
+      "id": "c2",
+      "text": "Add promo code and haunting history to the booking dialog",
+      "probability": 0.91,
+      "provenance": {
+        "provider": "github",
+        "location": "title"
+      }
+    }
+  ],
+  "assessment": {
+    "required": true,
+    "decidedBy": "classifier",
+    "surface": "browser_ui",
+    "claimStatus": "identified",
+    "perClaimProbabilities": [
+      {
+        "claimId": "c1",
+        "runtimeObservable": 0.49,
+        "checksAdequate": 0.04
+      },
+      {
+        "claimId": "c2",
+        "runtimeObservable": 0.93,
+        "checksAdequate": 0.04
+      }
+    ],
+    "questions": [
+      {
+        "idVersion": "claim.is_behavior@1",
+        "subjectId": "c2",
+        "probability": 0.91,
+        "probabilities": null
+      },
+      {
+        "idVersion": "assess.runtime_observable@1",
+        "subjectId": "c1",
+        "probability": 0.49,
+        "probabilities": null
+      },
+      {
+        "idVersion": "assess.checks_adequate@1",
+        "subjectId": "c1",
+        "probability": 0.04,
+        "probabilities": null
+      },
+      {
+        "idVersion": "assess.surface@1",
+        "subjectId": "c1",
+        "probability": null,
+        "probabilities": {
+          "browser_ui": 1,
+          "http_api": 0,
+          "cli": 0,
+          "backend_internal": 0,
+          "native_app": 0,
+          "non_runtime": 0
+        }
+      },
+      {
+        "idVersion": "assess.runtime_observable@1",
+        "subjectId": "c2",
+        "probability": 0.93,
+        "probabilities": null
+      },
+      {
+        "idVersion": "assess.checks_adequate@1",
+        "subjectId": "c2",
+        "probability": 0.04,
+        "probabilities": null
+      },
+      {
+        "idVersion": "assess.surface@1",
+        "subjectId": "c2",
+        "probability": null,
+        "probabilities": {
+          "browser_ui": 1,
+          "http_api": 0,
+          "cli": 0,
+          "backend_internal": 0,
+          "native_app": 0,
+          "non_runtime": 0
+        }
+      }
+    ],
+    "settings": {
+      "claimThreshold": 0.6,
+      "observableThreshold": 0.6,
+      "adequateThreshold": 0.7,
+      "uncertaintyBand": 0.1,
+      "onUncertain": "evidence"
+    }
+  },
+  "subject": "http://localhost:5199",
+  "steps": [
+    {
+      "step": 0,
+      "url": "http://localhost:5199/",
+      "title": "Ghostbook: book an exorcism",
+      "action": {
+        "kind": "click",
+        "description": "button \"Book the full exorcism\""
+      },
+      "executed": true,
+      "screenshot": "step-0.png",
+      "probabilities": {
+        "0": 0.01,
+        "1": 0.46,
+        "2": 0.39,
+        "3": 0.03,
+        "4": 0.04,
+        "5": 0,
+        "6": 0,
+        "7": 0,
+        "done": 0.01,
+        "give_up": 0.06
+      },
+      "alternatives": [
+        {
+          "key": "0",
+          "description": "e0: link \"Skip to content\"",
+          "probability": 0.01
+        },
+        {
+          "key": "1",
+          "description": "e4: button \"Book the full exorcism\"",
+          "probability": 0.46
+        },
+        {
+          "key": "2",
+          "description": "e5: button \"Book this visit\"",
+          "probability": 0.39
+        },
+        {
+          "key": "3",
+          "description": "e6: button \"Book this visit\"",
+          "probability": 0.03
+        },
+        {
+          "key": "4",
+          "description": "e7: button \"Book this visit\"",
+          "probability": 0.04
+        },
+        {
+          "key": "5",
+          "description": "e1: link \"Ghostbook\"",
+          "probability": 0
+        },
+        {
+          "key": "6",
+          "description": "e2: link \"Visits\"",
+          "probability": 0
+        },
+        {
+          "key": "7",
+          "description": "e3: link \"Your ledger\"",
+          "probability": 0
+        },
+        {
+          "key": "done",
+          "description": "done",
+          "probability": 0.01
+        },
+        {
+          "key": "give_up",
+          "description": "give_up",
+          "probability": 0.06
+        }
+      ]
+    },
+    {
+      "step": 1,
+      "url": "http://localhost:5199/",
+      "title": "Ghostbook: book an exorcism",
+      "action": {
+        "kind": "click",
+        "description": "textbox \"Haunting history\""
+      },
+      "executed": true,
+      "screenshot": "step-1.png",
+      "probabilities": {
+        "0": 0.05,
+        "1": 0.15,
+        "2": 0.01,
+        "3": 0.48,
+        "4": 0,
+        "5": 0.03,
+        "6": 0.01,
+        "7": 0,
+        "8": 0.01,
+        "9": 0.01,
+        "10": 0,
+        "11": 0,
+        "12": 0,
+        "13": 0,
+        "14": 0,
+        "15": 0,
+        "16": 0,
+        "17": 0,
+        "done": 0.21,
+        "give_up": 0.04
+      },
+      "alternatives": [
+        {
+          "key": "0",
+          "description": "e17: button \"Pay $480 and send the crew\"",
+          "probability": 0.05
+        },
+        {
+          "key": "1",
+          "description": "e10: textbox \"Promo code\"",
+          "probability": 0.15
+        },
+        {
+          "key": "2",
+          "description": "e11: button \"Apply\"",
+          "probability": 0.01
+        },
+        {
+          "key": "3",
+          "description": "e15: textbox \"Haunting history\"",
+          "probability": 0.48
+        },
+        {
+          "key": "4",
+          "description": "e0: link \"Skip to content\"",
+          "probability": 0
+        },
+        {
+          "key": "5",
+          "description": "e4: button \"Book the full exorcism\"",
+          "probability": 0.03
+        },
+        {
+          "key": "6",
+          "description": "e5: button \"Book this visit\"",
+          "probability": 0.01
+        },
+        {
+          "key": "7",
+          "description": "e6: button \"Book this visit\"",
+          "probability": 0
+        },
+        {
+          "key": "8",
+          "description": "e7: button \"Book this visit\"",
+          "probability": 0.01
+        },
+        {
+          "key": "9",
+          "description": "e8: textbox \"Name on the door\"",
+          "probability": 0.01
+        },
+        {
+          "key": "10",
+          "description": "e9: textbox \"Date\"",
+          "probability": 0
+        },
+        {
+          "key": "11",
+          "description": "e16: button \"Cancel\"",
+          "probability": 0
+        },
+        {
+          "key": "12",
+          "description": "e1: link \"Ghostbook\"",
+          "probability": 0
+        },
+        {
+          "key": "13",
+          "description": "e2: link \"Visits\"",
+          "probability": 0
+        },
+        {
+          "key": "14",
+          "description": "e3: link \"Your ledger\"",
+          "probability": 0
+        },
+        {
+          "key": "15",
+          "description": "e12: radio \"Dusk\"",
+          "probability": 0
+        },
+        {
+          "key": "16",
+          "description": "e13: radio \"Midnight\"",
+          "probability": 0
+        },
+        {
+          "key": "17",
+          "description": "e14: radio \"3 a.m.\"",
+          "probability": 0
+        },
+        {
+          "key": "done",
+          "description": "done",
+          "probability": 0.21
+        },
+        {
+          "key": "give_up",
+          "description": "give_up",
+          "probability": 0.04
+        }
+      ]
+    },
+    {
+      "step": 2,
+      "url": "http://localhost:5199/",
+      "title": "Ghostbook: book an exorcism",
+      "action": {
+        "kind": "click",
+        "description": "textbox \"Promo code\""
+      },
+      "executed": true,
+      "screenshot": "step-1.png",
+      "probabilities": {
+        "0": 0.01,
+        "1": 0.46,
+        "2": 0.01,
+        "3": 0.23,
+        "4": 0,
+        "5": 0.04,
+        "6": 0,
+        "7": 0,
+        "8": 0,
+        "9": 0,
+        "10": 0,
+        "11": 0,
+        "12": 0,
+        "13": 0,
+        "14": 0,
+        "15": 0,
+        "16": 0,
+        "17": 0,
+        "done": 0.21,
+        "give_up": 0.04
+      },
+      "alternatives": [
+        {
+          "key": "0",
+          "description": "e17: button \"Pay $480 and send the crew\"",
+          "probability": 0.01
+        },
+        {
+          "key": "1",
+          "description": "e10: textbox \"Promo code\"",
+          "probability": 0.46
+        },
+        {
+          "key": "2",
+          "description": "e11: button \"Apply\"",
+          "probability": 0.01
+        },
+        {
+          "key": "3",
+          "description": "e15: textbox \"Haunting history\"",
+          "probability": 0.23
+        },
+        {
+          "key": "4",
+          "description": "e0: link \"Skip to content\"",
+          "probability": 0
+        },
+        {
+          "key": "5",
+          "description": "e4: button \"Book the full exorcism\"",
+          "probability": 0.04
+        },
+        {
+          "key": "6",
+          "description": "e5: button \"Book this visit\"",
+          "probability": 0
+        },
+        {
+          "key": "7",
+          "description": "e6: button \"Book this visit\"",
+          "probability": 0
+        },
+        {
+          "key": "8",
+          "description": "e7: button \"Book this visit\"",
+          "probability": 0
+        },
+        {
+          "key": "9",
+          "description": "e8: textbox \"Name on the door\"",
+          "probability": 0
+        },
+        {
+          "key": "10",
+          "description": "e9: textbox \"Date\"",
+          "probability": 0
+        },
+        {
+          "key": "11",
+          "description": "e16: button \"Cancel\"",
+          "probability": 0
+        },
+        {
+          "key": "12",
+          "description": "e1: link \"Ghostbook\"",
+          "probability": 0
+        },
+        {
+          "key": "13",
+          "description": "e2: link \"Visits\"",
+          "probability": 0
+        },
+        {
+          "key": "14",
+          "description": "e3: link \"Your ledger\"",
+          "probability": 0
+        },
+        {
+          "key": "15",
+          "description": "e12: radio \"Dusk\"",
+          "probability": 0
+        },
+        {
+          "key": "16",
+          "description": "e13: radio \"Midnight\"",
+          "probability": 0
+        },
+        {
+          "key": "17",
+          "description": "e14: radio \"3 a.m.\"",
+          "probability": 0
+        },
+        {
+          "key": "done",
+          "description": "done",
+          "probability": 0.21
+        },
+        {
+          "key": "give_up",
+          "description": "give_up",
+          "probability": 0.04
+        }
+      ]
+    },
+    {
+      "step": 3,
+      "url": "http://localhost:5199/",
+      "title": "Ghostbook: book an exorcism",
+      "action": {
+        "kind": "done",
+        "description": ""
+      },
+      "executed": false,
+      "screenshot": "step-1.png",
+      "probabilities": {
+        "0": 0,
+        "1": 0.13,
+        "2": 0.03,
+        "3": 0.05,
+        "4": 0,
+        "5": 0.01,
+        "6": 0,
+        "7": 0,
+        "8": 0,
+        "9": 0,
+        "10": 0,
+        "11": 0,
+        "12": 0,
+        "13": 0,
+        "14": 0,
+        "15": 0,
+        "16": 0,
+        "17": 0,
+        "done": 0.74,
+        "give_up": 0.04
+      },
+      "alternatives": [
+        {
+          "key": "0",
+          "description": "e17: button \"Pay $480 and send the crew\"",
+          "probability": 0
+        },
+        {
+          "key": "1",
+          "description": "e10: textbox \"Promo code\"",
+          "probability": 0.13
+        },
+        {
+          "key": "2",
+          "description": "e11: button \"Apply\"",
+          "probability": 0.03
+        },
+        {
+          "key": "3",
+          "description": "e15: textbox \"Haunting history\"",
+          "probability": 0.05
+        },
+        {
+          "key": "4",
+          "description": "e0: link \"Skip to content\"",
+          "probability": 0
+        },
+        {
+          "key": "5",
+          "description": "e4: button \"Book the full exorcism\"",
+          "probability": 0.01
+        },
+        {
+          "key": "6",
+          "description": "e5: button \"Book this visit\"",
+          "probability": 0
+        },
+        {
+          "key": "7",
+          "description": "e6: button \"Book this visit\"",
+          "probability": 0
+        },
+        {
+          "key": "8",
+          "description": "e7: button \"Book this visit\"",
+          "probability": 0
+        },
+        {
+          "key": "9",
+          "description": "e8: textbox \"Name on the door\"",
+          "probability": 0
+        },
+        {
+          "key": "10",
+          "description": "e9: textbox \"Date\"",
+          "probability": 0
+        },
+        {
+          "key": "11",
+          "description": "e16: button \"Cancel\"",
+          "probability": 0
+        },
+        {
+          "key": "12",
+          "description": "e1: link \"Ghostbook\"",
+          "probability": 0
+        },
+        {
+          "key": "13",
+          "description": "e2: link \"Visits\"",
+          "probability": 0
+        },
+        {
+          "key": "14",
+          "description": "e3: link \"Your ledger\"",
+          "probability": 0
+        },
+        {
+          "key": "15",
+          "description": "e12: radio \"Dusk\"",
+          "probability": 0
+        },
+        {
+          "key": "16",
+          "description": "e13: radio \"Midnight\"",
+          "probability": 0
+        },
+        {
+          "key": "17",
+          "description": "e14: radio \"3 a.m.\"",
+          "probability": 0
+        },
+        {
+          "key": "done",
+          "description": "done",
+          "probability": 0.74
+        },
+        {
+          "key": "give_up",
+          "description": "give_up",
+          "probability": 0.04
+        }
+      ]
+    }
+  ],
+  "eventLog": [],
+  "finalImage": {
+    "model": "typesafe/jev-1.14-20261014",
+    "error": null,
+    "screenshot": "step-3-final.png",
+    "box": {
+      "x": 0.32,
+      "y": 0.1,
+      "width": 0.34,
+      "height": 0.52
+    },
+    "signals": {
+      "stateReachedDom": 0.52,
+      "stateReached": 0.95
+    }
+  },
+  "runtime": {
+    "stopReason": "done",
+    "selectedClaim": {
+      "status": "identified",
+      "id": "c2"
+    },
+    "finalPage": {
+      "step": 3,
+      "reason": "last"
+    }
+  },
+  "finalState": "reached",
+  "error": null,
+  "artifacts": [
+    {
+      "path": "jev-calls.jsonl",
+      "kind": "jev-calls"
+    },
+    {
+      "path": "step-0.png",
+      "kind": "screenshot"
+    },
+    {
+      "path": "step-1.png",
+      "kind": "screenshot"
+    },
+    {
+      "path": "step-3-final.png",
+      "kind": "screenshot"
+    },
+    {
+      "path": "target.log",
+      "kind": "log"
+    }
+  ],
+  "timings": {
+    "startedAt": "2026-12-01T10:46:24.409Z",
+    "durationMs": 9768,
+    "stages": {
+      "config": 23,
+      "context": 372,
+      "assessment": 2009,
+      "runtime": 7362
+    }
+  }
+}
