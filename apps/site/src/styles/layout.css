@@ -83,6 +83,8 @@ footer {
   text-wrap: balance;
 }
 
+.hero h1 .accent { color: var(--live); }
+
 .lede {
   margin-top: 24px;
   max-width: 52ch;

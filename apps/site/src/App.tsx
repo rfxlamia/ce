@@ -43,7 +43,8 @@ export function App() {
         <div className="hero">
           <div className="frame hero-grid">
             <div className="hero-copy">
-              <h1>Runtime Evidence for the Changes your Checks leave unproven.</h1>
+              <h1>
+                <span className="accent">Runtime Evidence</span> for the Changes your Checks leave unproven.</h1>
               <p className="lede">
                 Continuous Evidence (CE) runs a Change in a real browser and hands you Evidence you can
                 inspect: the actions taken, the observations, the screenshots. When your existing Checks

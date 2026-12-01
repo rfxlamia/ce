@@ -16,8 +16,8 @@
 .bar-button { padding: 0.4rem 0.75rem; border-radius: 6px; font-family: var(--mono); font-size: 0.7812rem; }
 .button:hover,
 .bar-button:hover { background: var(--wash); border-color: var(--live); }
-.hero-links .button:first-child { background: var(--ink); border-color: var(--ink); color: var(--paper); }
-.hero-links .button:first-child:hover { background: var(--ink-2); border-color: var(--live); }
+.hero-links .button:first-child { background: var(--live); border-color: var(--live); color: #ffffff; font-weight: 600; }
+.hero-links .button:first-child:hover { background: var(--ink); border-color: var(--ink); color: var(--paper); }
 .button:active,
 .bar-button:active { transform: translateY(1px); }
 
