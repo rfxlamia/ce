@@ -23,12 +23,12 @@ export function ConfigModal() {
 
   return (
     <>
-      <button type="button" onClick={() => ref.current?.showModal()}>
+      <button type="button" className="button" onClick={() => ref.current?.showModal()}>
         View ce.yml
       </button>
       <dialog ref={ref} aria-labelledby={titleId} onClick={onDialogClick}>
         <h2 id={titleId}>ce.yml</h2>
-        <button type="button" onClick={() => ref.current?.close()}>
+        <button type="button" className="button" onClick={() => ref.current?.close()}>
           Close
         </button>
         <SnippetBlock text={CONFIG_SNIPPET} label="Copy ce.yml" />

@@ -1,0 +1,111 @@
+/* Ink on paper with hairlines. Neutral only: black, white and greys. --live, a grey between the
+   ink and the paper, marks whatever is live: the grain, the focus ring, the selection. */
+:root {
+  --paper: #ffffff;
+  --wash: #f5f6f7;
+  --wash-2: #eceef0;
+  --ink: #0d0d0f;
+  --ink-2: #3b3c41;
+  --muted: #6d6f76;
+  --line: #e7e8ea;
+  --line-2: #d5d7da;
+  --live: #4a4b51;
+  --live-on: #ffffff;
+  color-scheme: light;
+  --sans: "Schibsted Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --mono: "Chivo Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --outer: 24px;
+  --frame: 1200px;
+  --pad: 32px;
+  --sec-y: 104px;
+  --nav-h: 60px;
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+:root[data-theme="dark"] {
+  --paper: #0c0c0d;
+  --wash: #141416;
+  --wash-2: #1c1c1f;
+  --ink: #ededef;
+  --ink-2: #b7b8bd;
+  --muted: #8a8b92;
+  --line: #222225;
+  --line-2: #303135;
+  --live: #a9aab0;
+  --live-on: #0c0c0d;
+  color-scheme: dark;
+}
+
+@media (max-width: 1024px) {
+  :root { --pad: 24px; --sec-y: 80px; }
+}
+
+@media (max-width: 640px) {
+  :root { --outer: 0px; --pad: 18px; --sec-y: 56px; --nav-h: 56px; }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  scroll-padding-top: calc(var(--nav-h) + 24px);
+  background: var(--paper);
+  scrollbar-color: var(--line-2) var(--paper);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 16px;
+  line-height: 1.55;
+  letter-spacing: -0.008em;
+  caret-color: var(--live);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: clip;
+}
+
+h1, h2, h3, p, ul, ol, dl, dd, figure, pre { margin: 0; }
+ul, ol { padding: 0; list-style: none; }
+img, svg, canvas { display: block; max-width: 100%; }
+a { color: inherit; text-decoration-color: var(--line-2); text-underline-offset: 0.2em; }
+a:hover { text-decoration-color: var(--ink); }
+button { font: inherit; color: inherit; letter-spacing: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+code, pre { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+
+::selection { background: var(--live); color: var(--live-on); }
+:focus-visible { outline: 2px solid var(--live); outline-offset: 3px; }
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.skip {
+  position: absolute;
+  left: 12px;
+  top: -64px;
+  z-index: 60;
+  padding: 0.6rem 1rem;
+  background: var(--ink);
+  color: var(--paper);
+  border-radius: 6px;
+}
+.skip:focus { top: 12px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}

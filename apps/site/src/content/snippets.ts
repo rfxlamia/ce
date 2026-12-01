@@ -38,3 +38,6 @@ export const SNIPPET_LABELS = {
   config: 'Copy ce.yml',
   action: 'Copy workflow',
 } as const;
+
+export const INSTALL_SNIPPET = `npm i -D continuous-evidence
+npx ce init`;

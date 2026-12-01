@@ -132,14 +132,15 @@ describe('copy buttons', () => {
     clipboard.restore();
   });
 
-  it('renders Copy ce.yml twice and Copy workflow once, as plain buttons', () => {
+  it('renders Copy ce.yml twice, Copy workflow once and Copy install once, as plain buttons', () => {
     render(<App />);
     expect(screen.getAllByRole('button', { hidden: true, name: 'Copy ce.yml' })).toHaveLength(2);
     expect(screen.getAllByRole('button', { name: 'Copy workflow' })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: 'Copy install' })).toHaveLength(1);
     const copyButtons = screen
       .getAllByRole('button', { hidden: true })
       .filter((b) => /^Copy /.test(b.textContent ?? ''));
-    expect(copyButtons).toHaveLength(3);
+    expect(copyButtons).toHaveLength(4);
     for (const b of copyButtons) {
       expect(b.getAttribute('type')).toBe('button');
       expect(b.hasAttribute('aria-label')).toBe(false);
