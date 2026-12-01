@@ -79,10 +79,13 @@ describe('source scan', () => {
   });
 
   it('does not reference CE packages or paths (R2.1, R2.4)', () => {
+    expectNone(scanned, /packages\/ce|\baction\/|@ce\//i, 'CE reference');
+    // The install command shown to visitors names the package. It is page content, so it may
+    // appear under src/content/ and nowhere else.
     expectNone(
-      scanned,
-      /continuous-evidence|packages\/ce|\baction\/|@ce\//i,
-      'CE reference',
+      scanned.filter((f) => !f.rel.startsWith('src/content/')),
+      /continuous-evidence/i,
+      'package name outside src/content/',
     );
   });
 
@@ -116,9 +119,14 @@ describe('source scan', () => {
 
   it('loads no third-party http(s) resource (R10.4)', () => {
     const re = /https?:\/\/(?!(?:localhost|127\.0\.0\.1)(?:[:/\s'"`]|$))[^\s'"`)]+/gi;
+    // The one allowed address is a link to the repository, in src/content/links.ts. It is
+    // followed as an anchor and never fetched.
     const bad: string[] = [];
     for (const f of scanned) {
-      for (const m of f.text.matchAll(re)) bad.push(`${f.rel}: ${m[0]}`);
+      for (const m of f.text.matchAll(re)) {
+        if (f.rel === 'src/content/links.ts' && m[0] === 'https://github.com/rfxlamia/ce') continue;
+        bad.push(`${f.rel}: ${m[0]}`);
+      }
     }
     expect(bad, `third-party URLs: ${bad.join('; ')}`).toEqual([]);
   });
