@@ -254,6 +254,7 @@ Verified on 2026-12-01.
 | Release | [v0.1.1](https://github.com/rfxlamia/ce/releases/tag/v0.1.1) | Tagged release. The `v0` Action tag points to the same commit |
 | CI | [ci.yml runs](https://github.com/rfxlamia/ce/actions/workflows/ci.yml) | Linux, Node 22.12.0, 24.x and 26.x, plus a tarball smoke test. The badge above shows the current state |
 | Dogfooding | [`.github/workflows/ce.yml`](./.github/workflows/ce.yml) | The Action runs on this repository's pull requests. Example: the `EVIDENCED` [comment on pull request #99](https://github.com/rfxlamia/ce/pull/99#issuecomment-7305214871) (2026-12-01 08:21 UTC), shown below. The screenshot is the lasting record, because a bot comment can be edited or deleted |
+| Demo video run | [`docs/demo-video/`](./docs/demo-video/) | **Live** run from 2026-12-01 shown in the demo video: `run.json`, offline report, screenshots and the pull request event. The Subject is a staged app that is not in this repository |
 | Evaluation records | [`docs/journal/v0.0/`](./docs/journal/v0.0/) | Historical measurements with stated limits. See [Known limitations](#known-limitations) |
 
 ### A CE comment on a real pull request

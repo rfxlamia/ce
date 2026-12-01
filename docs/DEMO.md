@@ -348,7 +348,7 @@ button.
 | 0:00 to 0:19 | Hook: tests green, build green, and the Pay button is gone | Screen recording of the staged app |
 | 0:19 to 0:27 | Pull request #7 declares one Claim under `## Claims`; CE reads it as a declared Claim; `checks_adequate` is 0.04, so Evidence is required | Values from the live run |
 | 0:27 to 0:43 | CE opens a browser; the classifier picks "Book the full exorcism" (0.46), then "Haunting history" (0.48); the Pay button is in the page (0.05) but not on the screen | Values from the live run; the browser footage is a replay of the same four steps |
-| 0:43 to 0:53 | 4 steps, 9.8 seconds, the screenshots and the `EVIDENCED` report | The live run's report and screenshots |
+| 0:43 to 0:53 | 4 steps, 9.8 seconds, the screenshots and the `EVIDENCED` report | The live run's report and screenshots, in [`docs/demo-video/`](./demo-video/) |
 | 0:53 to 1:01 | End card: install commands and the repository | |
 | 1:01 to 1:07 | Built with Kiro: the SPEC review hook | `.kiro/hooks/spec-review.json` |
 
@@ -361,7 +361,10 @@ button.
   replays the four steps CE took, at the same viewport, and is labeled as a
   replay on screen.
 - The Subject is a staged booking app (Ghostbook) made for the video. It is
-  not in this repository, and its run folders are not committed.
+  not in this repository. The run's Evidence bundle is: `run.json`, the
+  offline report, the screenshots and the pull request event are in
+  [`docs/demo-video/`](./demo-video/), so every number in the table above can
+  be checked.
 - In that run the loop worked on the pull request title, not the declared
   Claim, because the title scored higher on `runtime_observable`
   ([ADR 0005](./decisions/0005-claim-selection-score.md)). The video does not
@@ -392,5 +395,5 @@ that CE posted on pull request #99. These still need a person to capture them:
 | A3 regeneration commands | Mirrors CI. Not executed |
 | A4 end-to-end tests and their expected results | Expected from the test files. Not executed |
 | A1 behavior of the language dropdown | Expected from the CSS. Not executed |
-| Path B output, exit codes and run folder layout | A live run was made on 2026-12-01 against the staged app in the [demo video](#demo-video). Exit codes not checked |
+| Path B output, exit codes and run folder layout | A live run was made on 2026-12-01 against the staged app in the [demo video](#demo-video). Its bundle is in [`docs/demo-video/`](./demo-video/). Exit codes not checked |
 | Behavior on native Windows | Unverified |

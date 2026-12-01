@@ -1,0 +1,24 @@
+version: 0
+
+target:
+  start: npm run dev -- --port 5199 --strictPort
+  url: http://localhost:5199
+  ready:
+    path: /
+    timeout: 30s
+
+context:
+  base: main
+  checks: junit.xml
+  exclude:
+    - package-lock.json
+
+runtime:
+  max-steps: 14
+  timeout: 3m
+  viewport:
+    width: 1280
+    height: 720
+
+jev:
+  provider: openrouter
