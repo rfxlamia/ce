@@ -6,7 +6,7 @@ PACKAGE := continuous-evidence
 SEMVER_RE := ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$$
 
 .DEFAULT_GOAL := help
-.PHONY: help install build typecheck test bundle smoke check \
+.PHONY: help install build typecheck test bundle smoke check dev-apps \
 	bump tag move-major gh-release release-status require-version
 
 help: ## Show this help
@@ -38,6 +38,9 @@ smoke: ## Pack continuous-evidence and smoke-test the tarball
 	node scripts/smoke-pack.mjs
 
 check: typecheck test smoke ## Typecheck, test and smoke (run before a PR)
+
+dev-apps: ## Run the apps/site dev server (vite)
+	npm run dev -w @ce/site
 
 # ------------------------------------------------------------------ release
 
