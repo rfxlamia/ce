@@ -61,7 +61,6 @@ describe('page structure (Req 3.1-3.3)', () => {
   it('renders one h1 and four h2 in order', () => {
     render(<App />);
     expect(screen.getAllByRole('heading', { level: 1, hidden: true })).toHaveLength(1);
-    // The dialog heading is an h2 inside a closed dialog; exclude it by reading only visible headings.
     const h2 = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
     expect(h2).toEqual(SECTION_TITLES);
   });
@@ -88,10 +87,9 @@ describe('copy rules (Req 3.4, 3.6-3.8, 5.13)', () => {
     for (const p of PLACEHOLDERS) expect(text, p).not.toContain(p);
   });
 
-  it('contains no forbidden phrase, including the closed dialog', () => {
+  it('contains no forbidden phrase', () => {
     render(<App />);
     const text = bodyText().toLowerCase();
-    expect(text).toContain('view ce.yml');
     for (const p of FORBIDDEN) expect(text, p).not.toContain(p);
   });
 
@@ -108,11 +106,9 @@ describe('no network (Req 3.9)', () => {
     render(<App />);
     for (const tab of screen.getAllByRole('tab')) fireEvent.click(tab);
     fireEvent.keyDown(screen.getAllByRole('tab')[0]!, { key: 'End' });
-    fireEvent.click(screen.getByRole('button', { name: 'View ce.yml' }));
     for (const b of screen.getAllByRole('button', { name: /^Copy/, hidden: true })) {
       fireEvent.click(b);
     }
-    fireEvent.click(screen.getByRole('button', { name: 'Close', hidden: true }));
     await Promise.resolve();
     expect(fetchSpy).not.toHaveBeenCalled();
     expect(xhrSpy).not.toHaveBeenCalled();

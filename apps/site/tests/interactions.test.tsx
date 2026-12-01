@@ -1,84 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { App } from '../src/App';
-import { ConfigModal } from '../src/components/ConfigModal';
 import { OutcomeTabs } from '../src/components/OutcomeTabs';
 import { SnippetBlock } from '../src/components/SnippetBlock';
-import { CONFIG_SNIPPET } from '../src/content/snippets';
 import { createFakeClipboard, type FakeClipboard } from './helpers/clipboard';
 
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
-});
-
-describe('config modal', () => {
-  let showModal: ReturnType<typeof vi.fn>;
-  let close: ReturnType<typeof vi.fn>;
-
-  beforeEach(() => {
-    // Stub: HTMLDialogElement.prototype.showModal. happy-dom does not reliably
-    // implement modal behavior, so the stub only records the call and sets `open`.
-    showModal = vi.fn(function (this: HTMLDialogElement) {
-      this.setAttribute('open', '');
-    });
-    // Stub: HTMLDialogElement.prototype.close. The real method removes `open` and
-    // queues a `close` event; the stub only removes `open`. Tests dispatch `close` themselves.
-    close = vi.fn(function (this: HTMLDialogElement) {
-      this.removeAttribute('open');
-    });
-    HTMLDialogElement.prototype.showModal = showModal as unknown as () => void;
-    HTMLDialogElement.prototype.close = close as unknown as () => void;
-  });
-
-  function getDialog(): HTMLElement {
-    // A closed dialog is not exposed in the accessibility tree, and the name of a hidden
-    // element computes to "", so query without a name; the name is checked in the first test.
-    return screen.getByRole('dialog', { hidden: true });
-  }
-
-  it('has a "View ce.yml" button and a dialog named by its heading', () => {
-    render(<ConfigModal />);
-    expect(screen.getByRole('button', { name: 'View ce.yml' })).toBeTruthy();
-    const dialog = getDialog();
-    const heading = within(dialog).getByRole('heading', { hidden: true, name: 'ce.yml' });
-    expect(heading).toBeTruthy();
-    expect(dialog.getAttribute('aria-labelledby')).toBe(heading.id);
-    // While open, the dialog's accessible name comes from the heading.
-    dialog.setAttribute('open', '');
-    expect(screen.getByRole('dialog', { name: 'ce.yml' })).toBe(dialog);
-  });
-
-  it('contains a Close button and the shared config snippet', () => {
-    render(<ConfigModal />);
-    const dialog = getDialog();
-    expect(within(dialog).getByRole('button', { hidden: true, name: 'Close' })).toBeTruthy();
-    expect(within(dialog).getByRole('button', { hidden: true, name: 'Copy ce.yml' })).toBeTruthy();
-    expect(dialog.querySelector('code')?.textContent).toBe(CONFIG_SNIPPET);
-  });
-
-  it('is rendered without `open` while closed', () => {
-    render(<ConfigModal />);
-    expect(getDialog().hasAttribute('open')).toBe(false);
-  });
-
-  it('opens with showModal, closes with Close, and opens again after a close event', () => {
-    render(<ConfigModal />);
-    const opener = screen.getByRole('button', { name: 'View ce.yml' });
-    fireEvent.click(opener);
-    expect(showModal).toHaveBeenCalledTimes(1);
-    expect(getDialog().hasAttribute('open')).toBe(true);
-
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
-    expect(close).toHaveBeenCalledTimes(1);
-    expect(getDialog().hasAttribute('open')).toBe(false);
-
-    // Dismissal by the browser (for example Escape) fires `close` on the dialog.
-    getDialog().removeAttribute('open');
-    fireEvent(getDialog(), new Event('close'));
-    fireEvent.click(opener);
-    expect(showModal).toHaveBeenCalledTimes(2);
-  });
 });
 
 describe('outcome tabs', () => {
@@ -132,15 +61,15 @@ describe('copy buttons', () => {
     clipboard.restore();
   });
 
-  it('renders Copy ce.yml twice, Copy workflow once and Copy install once, as plain buttons', () => {
+  it('renders Copy ce.yml once, Copy workflow once and Copy install once, as plain buttons', () => {
     render(<App />);
-    expect(screen.getAllByRole('button', { hidden: true, name: 'Copy ce.yml' })).toHaveLength(2);
+    expect(screen.getAllByRole('button', { hidden: true, name: 'Copy ce.yml' })).toHaveLength(1);
     expect(screen.getAllByRole('button', { name: 'Copy workflow' })).toHaveLength(1);
     expect(screen.getAllByRole('button', { name: 'Copy install' })).toHaveLength(1);
     const copyButtons = screen
       .getAllByRole('button', { hidden: true })
       .filter((b) => /^Copy /.test(b.textContent ?? ''));
-    expect(copyButtons).toHaveLength(4);
+    expect(copyButtons).toHaveLength(3);
     for (const b of copyButtons) {
       expect(b.getAttribute('type')).toBe('button');
       expect(b.hasAttribute('aria-label')).toBe(false);

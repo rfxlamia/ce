@@ -111,15 +111,6 @@ describe('App Quick start snippets', () => {
     expect(codes).toContain(ACTION_SNIPPET);
   });
 
-  it('modal snippet equals the Quick start snippet', () => {
-    const { container, section } = quickStart();
-    const modalCode = container.querySelector('dialog pre > code')?.textContent;
-    const quickConfig = Array.from(section.querySelectorAll('pre > code'))
-      .map((c) => c.textContent)
-      .find((t) => t === CONFIG_SNIPPET);
-    expect(modalCode).toBe(quickConfig);
-  });
-
   it('claims no hosted report and never mentions publish: branch', () => {
     const { container } = quickStart();
     const text = container.textContent ?? '';

@@ -19,6 +19,7 @@
   --edge: #8a8c92;
   --live: #ef233c;
   --live-text: #d91e36;
+  --live-solid: #d91e36;
   --live-on: #0d0d0f;
   color-scheme: light;
   --sans: "Schibsted Grotesk", ui-sans-serif, system-ui, sans-serif;
@@ -44,6 +45,7 @@
   --edge: #686970;
   --live: #ef233c;
   --live-text: #ff4d62;
+  --live-solid: #d91e36;
   --live-on: #0c0c0d;
   color-scheme: dark;
 }
@@ -99,6 +101,8 @@ code, pre { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 
 ::selection { background: color-mix(in srgb, var(--live) 28%, var(--paper)); color: var(--ink); }
 :focus-visible { outline: 2px solid var(--live); outline-offset: 3px; }
+/* <main> takes focus only as the skip link's target. It is not a control, so it gets no ring. */
+main:focus { outline: none; }
 
 .sr-only {
   position: absolute;

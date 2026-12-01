@@ -1,6 +1,6 @@
 // Style guard. The Site was unstyled in its "before" state (issue #17). Issue #19 styles it, so the
 // 40-line cap is gone. What stays checked is what a stylesheet must not break: self-hosted fonts,
-// a reduced-motion rule, and no rule the dialog tests forbid.
+// and a reduced-motion rule.
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
