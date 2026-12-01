@@ -87,6 +87,12 @@ picks the one Claim it works on.
 **Owner's account.** Before a spec was approved through to its task list,
 the owner analyzed it with Claude Code. Kiro then executed the tasks.
 
+**Owner's account, compared with vibe coding.** The owner sees spec-driven
+development as "vibe engineering" rather than vibe coding. With requirements,
+a design and a task list, the work is no longer only writing code with AI
+help. It becomes assembling decisions, the parts of an engineering process,
+with AI help.
+
 ## Steering docs
 
 Five files in [`.kiro/steering/`](../.kiro/steering/). Four have the front
@@ -99,6 +105,10 @@ matter `inclusion: always`. `workflow.md` has no front matter.
 | [`structure.md`](../.kiro/steering/structure.md) | The package layout and two placement rules: question text lives only in `jev/catalog.ts`, and the Outcome is decided only in `outcome/resolve.ts` |
 | [`jev-gateway-decision.md`](../.kiro/steering/jev-gateway-decision.md) | The decision from a spike: text requests go through the SDK, image requests through raw JSON, and only `jev/` knows that |
 | [`workflow.md`](../.kiro/steering/workflow.md) | Commands, test conventions, and which skill to use for which kind of work |
+
+**Owner's account.** `product.md` made the biggest difference. It gives Kiro
+the shared context of what is being built, without spending context on
+repeated searches or on tagging the same files again and again.
 
 Two placement rules in `structure.md` are also enforced by architecture
 tests, so they cannot drift silently: the single Outcome decider in
@@ -120,16 +130,21 @@ Two hooks in [`.kiro/hooks/`](../.kiro/hooks/):
   report any conflict with the changed code, by SPEC section and line range.
   It reports and never edits.
 
-The SPEC review keeps the normative contract in view at the end of every agent
-turn, which matters in a project whose main design rule is "the code decides,
-the model only chooses". This repository does not record a case where either
-hook caught a specific bug, so none is claimed here.
+**Owner's account.** The hooks did two things for the process. The SPEC
+review kept the agent from over-engineering: work could not quietly go
+against `SPEC.md`, the rules of v0. The save hook made sure the typecheck and
+the tests ran before the agent claimed that a task was done.
+
+This repository does not record a case where either hook caught a specific
+bug, so none is claimed here.
 
 ## MCP
 
 [`.kiro/settings/mcp.json`](../.kiro/settings/mcp.json) configures Playwright
 MCP for inspecting [`examples/demo-app`](../examples/demo-app/) from inside
-Kiro. It is separate from the Playwright library that CE itself uses to drive
+Kiro. **Owner's account:** it was used in several places, such as the early
+spike that tested Jev through OpenRouter
+([`spike/jev-openrouter/`](../spike/jev-openrouter/)). It is separate from the Playwright library that CE itself uses to drive
 the browser. [`tech.md`](../.kiro/steering/tech.md) also records that Context7
 MCP is configured per developer at the user level with their own key, and is
 never declared in the repository.
@@ -158,9 +173,10 @@ in the same way.
 
 PBT was enabled for requirements that state an invariant: the four Outcomes,
 the exit-code mapping, redaction, the bundle schema, and the bounded runtime
-loop. Most properties run 100 to 300 generated cases. The repository does not
-record a specific bug that a property test caught and a unit test missed, so
-none is claimed.
+loop. Most properties run 100 to 300 generated cases.
+
+Did PBT catch an issue that unit tests missed? The repository does not record
+one, and the owner does not recall a case, so none is claimed.
 
 ## Custom skills instead of custom agents
 
@@ -200,6 +216,13 @@ tool, and Kiro did not build CE alone.
 
 The rules ask entrants to disclose pre-existing work. The repository history
 starts on 2026-11-24, inside the Submission Period.
+
+**Owner's account.** CE is a new project, started after the owner received
+Kiro credits. No CE code was carried over from an earlier project. The idea
+had been on the owner's mind for a while: with AI, the owner now handles three
+to five pull requests a day at work, and tests built on mocks sometimes let a
+regression through because nobody ran the change locally first, out of
+forgetfulness or parallel work. CE is meant to be that missing slice.
 
 - **Skills.** The 29 skill folders in `.kiro/skills/` are copies of existing
   skills. A 30th entry, `brag`, is a symlink to a local copy under the
