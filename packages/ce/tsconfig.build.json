@@ -6,6 +6,7 @@
     "**/*.test.ts",
     "**/*.testsupport.ts",
     "**/*arbitraries.ts",
-    "src/scripts/**"
+    "src/scripts/**",
+    "src/sample-report/**"
   ]
 }

@@ -50,8 +50,24 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # The sample report script drives the demo in Chromium.
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
       - name: Build site
         run: npm run build --workspace @ce/site
+
+      # After the site build, which empties apps/site/dist. vite resolves
+      # --outDir from examples/demo-app (the workspace cwd).
+      - name: Build demo-app for the public demo
+        run: npm run build --workspace @ce/demo-app -- --base /ce/demo/ --outDir ../../apps/site/dist/demo --emptyOutDir
+
+      # Recorded classifier answers only: no Jev key is read or provided.
+      - name: Generate sample report
+        env:
+          OPENROUTER_API_KEY: ''
+          TYPESAFE_API_KEY: ''
+        run: npx tsx packages/ce/src/sample-report/generate-sample-report.ts apps/site/dist/demo apps/site/dist/sample-report
 
       # Publishes the latest CE bundle for the site from main at
       # /evidence/latest/ (R13.4). A missing or expired artifact never fails the
@@ -102,3 +118,43 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+
+      - name: Verify the public demo and sample report
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          # page_url already carries the project path (https://<owner>.github.io/ce/).
+          # Reduce it to the origin so that the checked paths below start at ce/.
+          origin="$(printf '%s' "$PAGE_URL" | sed -E 's#^(https?://[^/]+).*#\1#')"
+          base="${origin}/"
+          check() {
+            path="$1"; expected="$2"
+            for attempt in $(seq 1 24); do
+              if body="$(curl -fsS --max-time 20 "${base}${path}" 2>/dev/null)" \
+                && printf '%s' "$body" | grep -q "$expected"; then
+                echo "OK ${base}${path}"
+                return 0
+              fi
+              echo "Attempt $attempt/24 failed for ${base}${path}"
+              sleep 5
+            done
+            echo "::error::Public demo check failed for ${path} (expected HTTP 200 containing \"${expected}\")"
+            return 1
+          }
+          status=0
+          check ce/demo/ "Demo application" || status=1
+          check ce/sample-report/ "EVIDENCED" || status=1
+          # Every relative <img> in the report must resolve (data: and other schemes are skipped: no colon allowed) (screenshots ship next to index.html).
+          imgs="$(curl -fsS --max-time 20 "${base}ce/sample-report/" 2>/dev/null \
+            | grep -oE '<img[^>]*src="[^":/][^":]*"' | sed -E 's/.*src="([^"]*)"/\1/' | sort -u)"
+          if [ -z "$imgs" ]; then
+            echo "::error::Sample report has no relative screenshot to verify"; status=1
+          fi
+          for img in $imgs; do
+            if curl -fsS --max-time 20 -o /dev/null "${base}ce/sample-report/${img}"; then
+              echo "OK screenshot ${img}"
+            else
+              echo "::error::Sample report screenshot missing: ${img}"; status=1
+            fi
+          done
+          exit "$status"

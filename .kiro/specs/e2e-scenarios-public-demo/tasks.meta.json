@@ -1,0 +1,304 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1.1 Create `packages/ce/src/run/pipeline.skipped.e2e.test.ts`": [
+      {
+        "executionId": "6522bade-c4c3-46fd-8c4b-51252052c08d",
+        "chatSessionId": "sess_161e51f3-877b-4a57-9de4-eb163f239d42",
+        "timestamp": 1796091959939
+      },
+      {
+        "executionId": "6522bade-c4c3-46fd-8c4b-51252052c08d",
+        "chatSessionId": "sess_161e51f3-877b-4a57-9de4-eb163f239d42",
+        "timestamp": 1796091970125
+      },
+      {
+        "executionId": "6522bade-c4c3-46fd-8c4b-51252052c08d",
+        "chatSessionId": "sess_161e51f3-877b-4a57-9de4-eb163f239d42",
+        "timestamp": 1796092177386
+      }
+    ],
+    "2.1 Create `packages/ce/src/run/pipeline.unsupported.e2e.test.ts`": [
+      {
+        "executionId": "6522bade-c4c3-46fd-8c4b-51252052c08d",
+        "chatSessionId": "sess_161e51f3-877b-4a57-9de4-eb163f239d42",
+        "timestamp": 1796091960053
+      },
+      {
+        "executionId": "6522bade-c4c3-46fd-8c4b-51252052c08d",
+        "chatSessionId": "sess_161e51f3-877b-4a57-9de4-eb163f239d42",
+        "timestamp": 1796092183915
+      },
+      {
+        "executionId": "6522bade-c4c3-46fd-8c4b-51252052c08d",
+        "chatSessionId": "sess_161e51f3-877b-4a57-9de4-eb163f239d42",
+        "timestamp": 1796092416237
+      }
+    ],
+    "3.1 Add an order-independence test": [
+      {
+        "executionId": "6522bade-c4c3-46fd-8c4b-51252052c08d",
+        "chatSessionId": "sess_161e51f3-877b-4a57-9de4-eb163f239d42",
+        "timestamp": 1796091960146
+      },
+      {
+        "executionId": "6522bade-c4c3-46fd-8c4b-51252052c08d",
+        "chatSessionId": "sess_161e51f3-877b-4a57-9de4-eb163f239d42",
+        "timestamp": 1796092420812
+      },
+      {
+        "executionId": "6522bade-c4c3-46fd-8c4b-51252052c08d",
+        "chatSessionId": "sess_161e51f3-877b-4a57-9de4-eb163f239d42",
+        "timestamp": 1796092574123
+      }
+    ],
+    "3.2 Write a unit test for the scripted-gateway fallback": [
+      {
+        "executionId": "6522bade-c4c3-46fd-8c4b-51252052c08d",
+        "chatSessionId": "sess_161e51f3-877b-4a57-9de4-eb163f239d42",
+        "timestamp": 1796091960216
+      },
+      {
+        "executionId": "6522bade-c4c3-46fd-8c4b-51252052c08d",
+        "chatSessionId": "sess_161e51f3-877b-4a57-9de4-eb163f239d42",
+        "timestamp": 1796092574564
+      }
+    ],
+    "4. Checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "6522bade-c4c3-46fd-8c4b-51252052c08d",
+        "chatSessionId": "sess_161e51f3-877b-4a57-9de4-eb163f239d42",
+        "timestamp": 1796091960285
+      },
+      {
+        "executionId": "6522bade-c4c3-46fd-8c4b-51252052c08d",
+        "chatSessionId": "sess_161e51f3-877b-4a57-9de4-eb163f239d42",
+        "timestamp": 1796092579024
+      },
+      {
+        "executionId": "6522bade-c4c3-46fd-8c4b-51252052c08d",
+        "chatSessionId": "sess_161e51f3-877b-4a57-9de4-eb163f239d42",
+        "timestamp": 1796092699714
+      }
+    ],
+    "5.1 Create `packages/ce/src/scripts/generate-sample-report.ts`": [
+      {
+        "executionId": "6522bade-c4c3-46fd-8c4b-51252052c08d",
+        "chatSessionId": "sess_161e51f3-877b-4a57-9de4-eb163f239d42",
+        "timestamp": 1796091960365
+      },
+      {
+        "executionId": "6522bade-c4c3-46fd-8c4b-51252052c08d",
+        "chatSessionId": "sess_161e51f3-877b-4a57-9de4-eb163f239d42",
+        "timestamp": 1796092700202
+      },
+      {
+        "executionId": "6522bade-c4c3-46fd-8c4b-51252052c08d",
+        "chatSessionId": "sess_161e51f3-877b-4a57-9de4-eb163f239d42",
+        "timestamp": 1796092888914
+      }
+    ],
+    "5.2 Write integration tests for the script": [
+      {
+        "executionId": "6522bade-c4c3-46fd-8c4b-51252052c08d",
+        "chatSessionId": "sess_161e51f3-877b-4a57-9de4-eb163f239d42",
+        "timestamp": 1796091960429
+      },
+      {
+        "executionId": "6522bade-c4c3-46fd-8c4b-51252052c08d",
+        "chatSessionId": "sess_161e51f3-877b-4a57-9de4-eb163f239d42",
+        "timestamp": 1796092894082
+      },
+      {
+        "executionId": "6522bade-c4c3-46fd-8c4b-51252052c08d",
+        "chatSessionId": "sess_161e51f3-877b-4a57-9de4-eb163f239d42",
+        "timestamp": 1796093465662
+      }
+    ],
+    "6.1 Edit `.github/workflows/pages.yml` build job": [
+      {
+        "executionId": "6522bade-c4c3-46fd-8c4b-51252052c08d",
+        "chatSessionId": "sess_161e51f3-877b-4a57-9de4-eb163f239d42",
+        "timestamp": 1796091960495
+      },
+      {
+        "executionId": "6522bade-c4c3-46fd-8c4b-51252052c08d",
+        "chatSessionId": "sess_161e51f3-877b-4a57-9de4-eb163f239d42",
+        "timestamp": 1796092895202
+      },
+      {
+        "executionId": "6522bade-c4c3-46fd-8c4b-51252052c08d",
+        "chatSessionId": "sess_161e51f3-877b-4a57-9de4-eb163f239d42",
+        "timestamp": 1796093466296
+      }
+    ],
+    "6.2 Add the `verify-public-demo` step to the `deploy` job": [
+      {
+        "executionId": "6522bade-c4c3-46fd-8c4b-51252052c08d",
+        "chatSessionId": "sess_161e51f3-877b-4a57-9de4-eb163f239d42",
+        "timestamp": 1796091960584
+      },
+      {
+        "executionId": "6522bade-c4c3-46fd-8c4b-51252052c08d",
+        "chatSessionId": "sess_161e51f3-877b-4a57-9de4-eb163f239d42",
+        "timestamp": 1796093472690
+      },
+      {
+        "executionId": "6522bade-c4c3-46fd-8c4b-51252052c08d",
+        "chatSessionId": "sess_161e51f3-877b-4a57-9de4-eb163f239d42",
+        "timestamp": 1796093537343
+      }
+    ],
+    "7.1 Add cross links": [
+      {
+        "executionId": "6522bade-c4c3-46fd-8c4b-51252052c08d",
+        "chatSessionId": "sess_161e51f3-877b-4a57-9de4-eb163f239d42",
+        "timestamp": 1796091960650
+      },
+      {
+        "executionId": "6522bade-c4c3-46fd-8c4b-51252052c08d",
+        "chatSessionId": "sess_161e51f3-877b-4a57-9de4-eb163f239d42",
+        "timestamp": 1796093472740
+      },
+      {
+        "executionId": "6522bade-c4c3-46fd-8c4b-51252052c08d",
+        "chatSessionId": "sess_161e51f3-877b-4a57-9de4-eb163f239d42",
+        "timestamp": 1796093538148
+      }
+    ],
+    "7.2 Update site tests if any assert the link list": [
+      {
+        "executionId": "6522bade-c4c3-46fd-8c4b-51252052c08d",
+        "chatSessionId": "sess_161e51f3-877b-4a57-9de4-eb163f239d42",
+        "timestamp": 1796091960720
+      },
+      {
+        "executionId": "6522bade-c4c3-46fd-8c4b-51252052c08d",
+        "chatSessionId": "sess_161e51f3-877b-4a57-9de4-eb163f239d42",
+        "timestamp": 1796093543234
+      },
+      {
+        "executionId": "6522bade-c4c3-46fd-8c4b-51252052c08d",
+        "chatSessionId": "sess_161e51f3-877b-4a57-9de4-eb163f239d42",
+        "timestamp": 1796093547955
+      }
+    ],
+    "8. Checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "6522bade-c4c3-46fd-8c4b-51252052c08d",
+        "chatSessionId": "sess_161e51f3-877b-4a57-9de4-eb163f239d42",
+        "timestamp": 1796091960796
+      },
+      {
+        "executionId": "6522bade-c4c3-46fd-8c4b-51252052c08d",
+        "chatSessionId": "sess_161e51f3-877b-4a57-9de4-eb163f239d42",
+        "timestamp": 1796093548540
+      },
+      {
+        "executionId": "6522bade-c4c3-46fd-8c4b-51252052c08d",
+        "chatSessionId": "sess_161e51f3-877b-4a57-9de4-eb163f239d42",
+        "timestamp": 1796093703560
+      }
+    ],
+    "9.1 Create `docs/decisions/0011-feature-freeze-m4.md`": [
+      {
+        "executionId": "6522bade-c4c3-46fd-8c4b-51252052c08d",
+        "chatSessionId": "sess_161e51f3-877b-4a57-9de4-eb163f239d42",
+        "timestamp": 1796091960866
+      },
+      {
+        "executionId": "6522bade-c4c3-46fd-8c4b-51252052c08d",
+        "chatSessionId": "sess_161e51f3-877b-4a57-9de4-eb163f239d42",
+        "timestamp": 1796091970784
+      },
+      {
+        "executionId": "6522bade-c4c3-46fd-8c4b-51252052c08d",
+        "chatSessionId": "sess_161e51f3-877b-4a57-9de4-eb163f239d42",
+        "timestamp": 1796092178135
+      }
+    ],
+    "9.2 Link the ADR from the README": [
+      {
+        "executionId": "6522bade-c4c3-46fd-8c4b-51252052c08d",
+        "chatSessionId": "sess_161e51f3-877b-4a57-9de4-eb163f239d42",
+        "timestamp": 1796091961051
+      },
+      {
+        "executionId": "6522bade-c4c3-46fd-8c4b-51252052c08d",
+        "chatSessionId": "sess_161e51f3-877b-4a57-9de4-eb163f239d42",
+        "timestamp": 1796092184105
+      },
+      {
+        "executionId": "6522bade-c4c3-46fd-8c4b-51252052c08d",
+        "chatSessionId": "sess_161e51f3-877b-4a57-9de4-eb163f239d42",
+        "timestamp": 1796092415488
+      }
+    ],
+    "10. Final checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "6522bade-c4c3-46fd-8c4b-51252052c08d",
+        "chatSessionId": "sess_161e51f3-877b-4a57-9de4-eb163f239d42",
+        "timestamp": 1796091961175
+      },
+      {
+        "executionId": "6522bade-c4c3-46fd-8c4b-51252052c08d",
+        "chatSessionId": "sess_161e51f3-877b-4a57-9de4-eb163f239d42",
+        "timestamp": 1796093704031
+      },
+      {
+        "executionId": "6522bade-c4c3-46fd-8c4b-51252052c08d",
+        "chatSessionId": "sess_161e51f3-877b-4a57-9de4-eb163f239d42",
+        "timestamp": 1796094211896
+      }
+    ],
+    "1. Add the Skipped scenario E2E test": [
+      {
+        "executionId": "6522bade-c4c3-46fd-8c4b-51252052c08d",
+        "chatSessionId": "sess_161e51f3-877b-4a57-9de4-eb163f239d42",
+        "timestamp": 1796092177432
+      }
+    ],
+    "9. Write the feature freeze ADR": [
+      {
+        "executionId": "6522bade-c4c3-46fd-8c4b-51252052c08d",
+        "chatSessionId": "sess_161e51f3-877b-4a57-9de4-eb163f239d42",
+        "timestamp": 1796092415569
+      }
+    ],
+    "2. Add the Unsupported scenario E2E test": [
+      {
+        "executionId": "6522bade-c4c3-46fd-8c4b-51252052c08d",
+        "chatSessionId": "sess_161e51f3-877b-4a57-9de4-eb163f239d42",
+        "timestamp": 1796092416276
+      }
+    ],
+    "3. Scenario order independence and missing-answer behavior": [
+      {
+        "executionId": "6522bade-c4c3-46fd-8c4b-51252052c08d",
+        "chatSessionId": "sess_161e51f3-877b-4a57-9de4-eb163f239d42",
+        "timestamp": 1796092574591
+      }
+    ],
+    "5. Implement the sample-report generation script": [
+      {
+        "executionId": "6522bade-c4c3-46fd-8c4b-51252052c08d",
+        "chatSessionId": "sess_161e51f3-877b-4a57-9de4-eb163f239d42",
+        "timestamp": 1796093465741
+      }
+    ],
+    "6. Update the Pages workflow": [
+      {
+        "executionId": "6522bade-c4c3-46fd-8c4b-51252052c08d",
+        "chatSessionId": "sess_161e51f3-877b-4a57-9de4-eb163f239d42",
+        "timestamp": 1796093537465
+      }
+    ],
+    "7. Link the demo and the sample report": [
+      {
+        "executionId": "6522bade-c4c3-46fd-8c4b-51252052c08d",
+        "chatSessionId": "sess_161e51f3-877b-4a57-9de4-eb163f239d42",
+        "timestamp": 1796093548011
+      }
+    ]
+  }
+}

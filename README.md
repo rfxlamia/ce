@@ -5,6 +5,7 @@ software changes — when existing checks do not already provide sufficient
 evidence, and without duplicating them.
 
 Read [`SPEC.md`](./SPEC.md) for the full v0 specification.
+Milestone 4 feature freeze: [`docs/decisions/0011-feature-freeze-m4.md`](./docs/decisions/0011-feature-freeze-m4.md).
 
 ## Status
 

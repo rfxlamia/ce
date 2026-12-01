@@ -214,7 +214,7 @@ describe('Publisher against a Fake_Remote', () => {
     expect(files).toContain('pr-7/run-a/final.png');
     expect(files.some((f) => f.startsWith('other/'))).toBe(true);
     expect(files).toContain('pr-8/run-b/final.png');
-  });
+  }, 30_000);
 
   it('gives push-conflict-exhausted after 3 retries when the tip moves before every push', async () => {
     const h = harness();

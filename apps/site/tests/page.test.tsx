@@ -224,4 +224,15 @@ describe('latest report link (R13.4)', () => {
     const link = within(footer).getByRole('link', { name: 'Latest CE report' });
     expect(link.getAttribute('href')).toBe('./evidence/latest/');
   });
+
+  it('links to the sample report and the demo app with relative hrefs', () => {
+    render(<App />);
+    const footer = screen.getByRole('contentinfo');
+    expect(
+      within(footer).getByRole('link', { name: 'Sample report (EVIDENCED)' }).getAttribute('href'),
+    ).toBe('./sample-report/');
+    expect(within(footer).getByRole('link', { name: 'Demo app' }).getAttribute('href')).toBe(
+      './demo/',
+    );
+  });
 });
