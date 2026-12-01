@@ -39,7 +39,7 @@ export function App() {
           </div>
         </div>
       </header>
-      <main id="top">
+      <main id="top" tabIndex={-1}>
         <div className="hero">
           <div className="frame hero-grid">
             <div className="hero-copy">

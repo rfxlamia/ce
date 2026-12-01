@@ -172,7 +172,7 @@ describe('copy buttons', () => {
     await act(async () => {
       fireEvent.click(button);
     });
-    expect(button.nextElementSibling?.textContent).toBe('Copy failed');
+    expect(button.nextElementSibling?.textContent).toBe('Copy failed. Select the text and copy it by hand.');
   });
 
   it('shows "Copy failed" when the clipboard is absent', async () => {
@@ -182,6 +182,6 @@ describe('copy buttons', () => {
     await act(async () => {
       fireEvent.click(button);
     });
-    expect(button.nextElementSibling?.textContent).toBe('Copy failed');
+    expect(button.nextElementSibling?.textContent).toBe('Copy failed. Select the text and copy it by hand.');
   });
 });

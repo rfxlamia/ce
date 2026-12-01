@@ -66,7 +66,7 @@ describe('copy status lifecycle', () => {
             }
           }
 
-          const expected = attempts[attempts.length - 1]!.result === 'resolve' ? 'Copied' : 'Copy failed';
+          const expected = attempts[attempts.length - 1]!.result === 'resolve' ? 'Copied' : 'Copy failed. Select the text and copy it by hand.';
 
           // The status follows the latest attempt, whatever earlier attempts did.
           expect(status()).toBe(expected);

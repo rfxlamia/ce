@@ -51,6 +51,7 @@ export function OutcomeTabs() {
           id={panelId(i)}
           aria-labelledby={tabId(i)}
           hidden={selected !== i}
+          tabIndex={0}
         >
           <p>{outcome.body}</p>
         </div>

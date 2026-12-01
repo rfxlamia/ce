@@ -5,7 +5,8 @@ interface CopyButtonProps {
   label: string;
 }
 
-type CopyStatus = '' | 'Copied' | 'Copy failed';
+const FAILED = 'Copy failed. Select the text and copy it by hand.';
+type CopyStatus = '' | 'Copied' | typeof FAILED;
 
 const RESET_MS = 2000;
 
@@ -30,7 +31,7 @@ export function CopyButton({ text, label }: CopyButtonProps) {
       await navigator.clipboard.writeText(text);
       outcome = 'Copied';
     } catch {
-      outcome = 'Copy failed';
+      outcome = FAILED;
     }
 
     if (mine !== attempt.current) return;

@@ -48,7 +48,7 @@ footer {
   padding: 0.4rem 0.7rem;
   border-radius: 6px;
   font-family: var(--mono);
-  font-size: 13px;
+  font-size: 0.8125rem;
   color: var(--muted);
   text-decoration: none;
   white-space: nowrap;
@@ -100,7 +100,7 @@ footer {
   margin-top: 14px;
   max-width: 52ch;
   font-family: var(--mono);
-  font-size: 12px;
+  font-size: 0.75rem;
   line-height: 1.5;
   color: var(--muted);
 }
@@ -157,7 +157,7 @@ footer {
 /* Footer */
 footer .frame { padding-block: 56px 40px; }
 
-.footer-links { display: flex; flex-wrap: wrap; gap: 8px 28px; font-family: var(--mono); font-size: 13px; }
+.footer-links { display: flex; flex-wrap: wrap; gap: 8px 28px; font-family: var(--mono); font-size: 0.8125rem; }
 .footer-links a { display: inline-flex; align-items: center; min-height: 44px; color: var(--muted); text-decoration: none; }
 .footer-links a:hover { color: var(--ink); text-decoration: underline; }
 

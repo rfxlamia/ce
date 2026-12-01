@@ -120,8 +120,8 @@ export function DitherType({ text }: DitherTypeProps) {
     <>
       <canvas ref={ref} className="dither-type" aria-hidden="true" />
       {reduced ? null : (
-        <button type="button" className="pause-motion" aria-pressed={paused} onClick={() => setPaused((p) => !p)}>
-          Pause wordmark animation
+        <button type="button" className="pause-motion" onClick={() => setPaused((p) => !p)}>
+          {paused ? 'Resume' : 'Pause'} wordmark animation
         </button>
       )}
     </>
