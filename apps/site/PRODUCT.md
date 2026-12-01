@@ -27,7 +27,7 @@ Three things a neighboring product could not truthfully copy:
 Visitors read on GitHub-adjacent surfaces and copy commands into a terminal or a workflow file. The page is also the Subject that CE observes in the repository's own dogfood run (milestone M6): the Site must know nothing about CE (no CE imports, no CE-specific test hooks).
 
 ## Capabilities and Constraints
-- Sections: Problem, How CE decides (outcome tabs), Sample report, Quick start. Interactions: outcome tabs, config modal (`ce.yml` snippet), copy buttons with a polite live status.
+- Sections: Problem, How CE decides (outcome tabs), Sample report, Quick start. Interactions: outcome tabs, copy buttons with a polite live status.
 - Core terms, one per concept: Change, Subject, Claim, Check, Assessment, Evidence. Outcomes: `SKIPPED`, `EVIDENCED`, `UNSUPPORTED`, `ERROR`.
 - CE v0 is browser-first, needs a Jev API key, and is not a merge gate or deploy gate by default.
 - The site must not claim that CE proves a Change is correct, acts as a merge or deploy gate, or provides compliance-grade or audit-grade evidence (SPEC sections 1.4 and non-goals).
@@ -49,4 +49,4 @@ Name: Continuous Evidence (short form CE). Logo: `docs/img/logo.png`, `docs/img/
 - The page stays independent of CE so that CE can verify it honestly.
 
 ## Accessibility & Inclusion
-Keyboard operable tabs, modal and copy buttons. Copy status announced through a polite live region. Content must be visible without relying on motion. Specific standard not yet stated by the owner.
+Keyboard operable tabs and copy buttons. Copy status announced through a polite live region. Content must be visible without relying on motion. Specific standard not yet stated by the owner.

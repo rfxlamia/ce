@@ -84,6 +84,15 @@ footer {
 }
 
 .hero h1 .accent { color: var(--live); }
+.prose .highlight {
+  background: color-mix(in srgb, var(--live) 28%, var(--paper));
+  color: inherit;
+  padding: 0.04em 0.2em;
+  margin-inline: -0.2em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.lede .accent-text { color: var(--live-text); }
 
 .lede {
   margin-top: 24px;
@@ -102,7 +111,7 @@ footer {
   margin-top: 14px;
   max-width: 52ch;
   font-family: var(--mono);
-  font-size: 0.75rem;
+  font-size: 0.875rem;
   line-height: 1.5;
   color: var(--muted);
 }
@@ -132,6 +141,8 @@ footer {
   .split { grid-template-columns: minmax(0, 1fr); gap: 24px; }
   .split h2 { position: static; }
 }
+
+#quick-start-title { color: var(--live); }
 
 .prose > * + * { margin-top: 1.25rem; }
 .prose p { max-width: 64ch; color: var(--ink-2); }

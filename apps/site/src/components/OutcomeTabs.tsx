@@ -6,6 +6,18 @@ import type { TabKey } from '../lib/tabs';
 
 const NAV_KEYS: readonly string[] = ['ArrowRight', 'ArrowLeft', 'Home', 'End'];
 
+function renderBody(body: string, key: string) {
+  const at = body.indexOf(key);
+  if (at < 0) return body;
+  return (
+    <>
+      {body.slice(0, at)}
+      <mark className="highlight">{key}</mark>
+      {body.slice(at + key.length)}
+    </>
+  );
+}
+
 export function OutcomeTabs() {
   const [selected, setSelected] = useState(0);
   const baseId = useId();
@@ -53,7 +65,7 @@ export function OutcomeTabs() {
           hidden={selected !== i}
           tabIndex={0}
         >
-          <p>{outcome.body}</p>
+          <p>{renderBody(outcome.body, outcome.key)}</p>
         </div>
       ))}
     </div>
