@@ -38,7 +38,7 @@ report you can inspect.
 | --- | --- |
 | **See it work in a minute** | [Sample report](https://rfxlamia.github.io/ce/sample-report/) (recorded) and [demo app](https://rfxlamia.github.io/ce/demo/) |
 | **Understand the idea** | [The problem](#the-problem), then [How it works](#how-it-works) |
-| **Judge the engineering** | [Hackathon overview](./docs/HACKATHON.md), [Architecture](./docs/ARCHITECTURE.md), [Technical assessment](./docs/TECHNICAL_ASSESSMENT.md) |
+| **Judge the engineering** | [Hackathon overview](./docs/HACKATHON.md), [How Kiro was used](./docs/KIRO.md), [Architecture](./docs/ARCHITECTURE.md), [Technical assessment](./docs/TECHNICAL_ASSESSMENT.md) |
 | **Run it on my project** | [Try it without an API key](#try-it-without-an-api-key), [Quick start](#quick-start), [GitHub Action](#github-action) |
 | **Know what it cannot do yet** | [Known limitations](#known-limitations) |
 
@@ -253,8 +253,16 @@ Verified on 2026-12-01.
 | npm package | [continuous-evidence](https://www.npmjs.com/package/continuous-evidence) | Version 0.1.1 is `latest`. Published from GitHub Actions with a provenance attestation |
 | Release | [v0.1.1](https://github.com/rfxlamia/ce/releases/tag/v0.1.1) | Tagged release. The `v0` Action tag points to the same commit |
 | CI | [ci.yml runs](https://github.com/rfxlamia/ce/actions/workflows/ci.yml) | Linux, Node 22.12.0, 24.x and 26.x, plus a tarball smoke test. The badge above shows the current state |
-| Dogfooding | [`.github/workflows/ce.yml`](./.github/workflows/ce.yml) | The Action runs on this repository's pull requests. A specific pull request comment is not linked here because it could not be verified when this page was written |
+| Dogfooding | [`.github/workflows/ce.yml`](./.github/workflows/ce.yml) | The Action runs on this repository's pull requests. Example: the `EVIDENCED` [comment on pull request #99](https://github.com/rfxlamia/ce/pull/99#issuecomment-7305214871) (2026-12-01 08:21 UTC), shown below. The screenshot is the lasting record, because a bot comment can be edited or deleted |
 | Evaluation records | [`docs/journal/v0.0/`](./docs/journal/v0.0/) | Historical measurements with stated limits. See [Known limitations](#known-limitations) |
+
+### A CE comment on a real pull request
+
+<img src="docs/img/screenshot-readme.png" width="720" alt="CE bot comment on pull request 99. It reads Outcome: EVIDENCED, lists the Claims taken from the pull request, says the final state was reached after 1 step and that the evidence is for inspection and is not a verdict, and ends with the final screenshot of the project site.">
+
+The comment lists the Claims CE read from the pull request, the reason for
+the Outcome, and the final screenshot. It says the Evidence is for inspection
+and is not a verdict.
 
 ### What the sample report shows
 
@@ -390,12 +398,31 @@ Open issues are proposals, not commitments. No dates are promised.
 | **Published screenshots are permanent** | See the warning under [Publishing screenshots](#publishing-screenshots-publish-branch). |
 | **Security boundaries** | Read the `pull_request_target` warning under [CI requirements](#ci-requirements) and [docs/TECHNICAL_ASSESSMENT.md](./docs/TECHNICAL_ASSESSMENT.md) for the full list of open findings. |
 
+## Built with Kiro
+
+CE was built with Kiro IDE and Kiro CLI, from specs, steering and hooks that
+are committed in [`.kiro/`](./.kiro/):
+
+- 17 specs in [`.kiro/specs/`](./.kiro/specs/), each with requirements, a
+  design with numbered correctness properties, and a task list.
+- 5 steering files in [`.kiro/steering/`](./.kiro/steering/), whose placement
+  rules are also enforced by architecture tests.
+- 2 agent hooks in [`.kiro/hooks/`](./.kiro/hooks/): typecheck and tests on
+  save, and a review of each change against the `MUST` lines of `SPEC.md` when
+  the agent stops.
+- Playwright MCP in [`.kiro/settings/mcp.json`](./.kiro/settings/mcp.json).
+- 129 property test files with fast-check.
+
+The full write-up, including what Claude Code did and which skills are
+copies of existing work, is in [docs/KIRO.md](./docs/KIRO.md).
+
 ## Documentation
 
 | Document | Audience | Purpose |
 | --- | --- | --- |
 | [docs/HACKATHON.md](./docs/HACKATHON.md) | Judges, reviewers | Submission overview, innovation, differentiation matrix, FAQ |
-| [docs/DEMO.md](./docs/DEMO.md) | Judges, evaluators | Reproducible demonstration: no-key path, live path, video script |
+| [docs/DEMO.md](./docs/DEMO.md) | Judges, evaluators | Reproducible demonstration: no-key path, live path, the demo video |
+| [docs/KIRO.md](./docs/KIRO.md) | Judges | How Kiro was used: specs, steering, hooks, MCP, property-based tests, and what other tools did |
 | [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) | Engineers, contributors | System context, components, workflow, security boundaries, extensibility |
 | [docs/TECHNICAL_ASSESSMENT.md](./docs/TECHNICAL_ASSESSMENT.md) | Engineers, security reviewers | Findings, risks and their current status |
 | [SPEC.md](./SPEC.md) | Everyone | Normative specification v0.1 |
@@ -422,7 +449,7 @@ ce/
 └── .kiro/               # Kiro steering, hooks, settings and specifications
 ```
 
-The monorepo uses plain npm workspaces — no build orchestration framework.
+The monorepo uses plain npm workspaces, with no build orchestration framework.
 The demo app is deliberately independent of CE to keep verification
 non-invasive (SPEC.md §4.5).
 
