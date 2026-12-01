@@ -144,9 +144,9 @@ jobs:
           status=0
           check ce/demo/ "Demo application" || status=1
           check ce/sample-report/ "EVIDENCED" || status=1
-          # Every relative <img> in the report must resolve (screenshots ship next to index.html).
+          # Every relative <img> in the report must resolve (data: and other schemes are skipped: no colon allowed) (screenshots ship next to index.html).
           imgs="$(curl -fsS --max-time 20 "${base}ce/sample-report/" 2>/dev/null \
-            | grep -oE '<img[^>]*src="[^":/][^"]*"' | sed -E 's/.*src="([^"]*)"/\1/' | sort -u)"
+            | grep -oE '<img[^>]*src="[^":/][^":]*"' | sed -E 's/.*src="([^"]*)"/\1/' | sort -u)"
           if [ -z "$imgs" ]; then
             echo "::error::Sample report has no relative screenshot to verify"; status=1
           fi
