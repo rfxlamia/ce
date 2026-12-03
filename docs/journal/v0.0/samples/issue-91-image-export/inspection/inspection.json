@@ -1,0 +1,611 @@
+{
+  "limit": 1536,
+  "sources": {
+    "S1": {
+      "format": "png",
+      "width": 1280,
+      "height": 1967,
+      "bitDepth": 8,
+      "colorType": 2,
+      "interlace": 0,
+      "chunks": [
+        "IHDR",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IEND"
+      ],
+      "ancillary": [],
+      "crcValid": true,
+      "idatInflated": true,
+      "filterTypes": [
+        1,
+        2,
+        4
+      ],
+      "fileBytes": 35891,
+      "sha256": "df0182819653ad1846eb28eb8a131497bf708839963165c1207e69cf30d18f4a",
+      "problems": [],
+      "productionPath": "resize (canvas export)"
+    },
+    "S2": {
+      "format": "png",
+      "width": 1280,
+      "height": 1967,
+      "bitDepth": 8,
+      "colorType": 2,
+      "interlace": 0,
+      "chunks": [
+        "IHDR",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IEND"
+      ],
+      "ancillary": [],
+      "crcValid": true,
+      "idatInflated": true,
+      "filterTypes": [
+        1,
+        2,
+        4
+      ],
+      "fileBytes": 33694,
+      "sha256": "159890cba94627baa634c5bd84a898f58be56f351bd65aae3909dfb136364595",
+      "problems": [],
+      "productionPath": "resize (canvas export)"
+    },
+    "K1": {
+      "format": "png",
+      "width": 1280,
+      "height": 800,
+      "bitDepth": 8,
+      "colorType": 2,
+      "interlace": 0,
+      "chunks": [
+        "IHDR",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IEND"
+      ],
+      "ancillary": [],
+      "crcValid": true,
+      "idatInflated": true,
+      "filterTypes": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "fileBytes": 22806,
+      "sha256": "0021e967f230040b9b6f2be53012023957786b4619f331caecd31fdd679be417",
+      "problems": [],
+      "productionPath": "original bytes, no resize"
+    }
+  },
+  "variants": {
+    "P1-A": {
+      "format": "png",
+      "width": 1000,
+      "height": 1536,
+      "bitDepth": 8,
+      "colorType": 6,
+      "interlace": 0,
+      "chunks": [
+        "IHDR",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IEND"
+      ],
+      "ancillary": [],
+      "crcValid": true,
+      "idatInflated": true,
+      "filterTypes": [
+        2
+      ],
+      "fileBytes": 78002,
+      "sha256": "641317f7e76669cab046127ca769067b3cd097b4253903544aec9a6e140241ef",
+      "problems": [],
+      "alpha": {
+        "min": 255,
+        "max": 255,
+        "below255": 0
+      }
+    },
+    "P1-A_prime": {
+      "format": "png",
+      "width": 1000,
+      "height": 1536,
+      "bitDepth": 8,
+      "colorType": 6,
+      "interlace": 0,
+      "chunks": [
+        "IHDR",
+        "IDAT",
+        "IEND"
+      ],
+      "ancillary": [],
+      "crcValid": true,
+      "idatInflated": true,
+      "filterTypes": [
+        0
+      ],
+      "fileBytes": 41580,
+      "sha256": "669b9f0371ead45d2a562b1a1af3111fdb64d63e17498ef82b249a134154fe78",
+      "problems": [],
+      "alpha": {
+        "min": 255,
+        "max": 255,
+        "below255": 0
+      }
+    },
+    "P1-B": {
+      "format": "png",
+      "width": 1000,
+      "height": 1536,
+      "bitDepth": 8,
+      "colorType": 2,
+      "interlace": 0,
+      "chunks": [
+        "IHDR",
+        "IDAT",
+        "IEND"
+      ],
+      "ancillary": [],
+      "crcValid": true,
+      "idatInflated": true,
+      "filterTypes": [
+        0
+      ],
+      "fileBytes": 38246,
+      "sha256": "bcd40b69af70ecd42d3f5faf587bf4c6a239cf634b243a6071c6a037e2cddfa0",
+      "problems": []
+    },
+    "P1-C": {
+      "format": "jpeg",
+      "width": 1000,
+      "height": 1536,
+      "precision": 8,
+      "components": 3,
+      "hasSoi": true,
+      "hasEoi": true,
+      "fileBytes": 36624,
+      "sha256": "f81757950d86c7462055ec02eed1c408732befa2373dda6a6fd458c5f2569154",
+      "problems": []
+    },
+    "N1-A": {
+      "format": "png",
+      "width": 1000,
+      "height": 1536,
+      "bitDepth": 8,
+      "colorType": 6,
+      "interlace": 0,
+      "chunks": [
+        "IHDR",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IEND"
+      ],
+      "ancillary": [],
+      "crcValid": true,
+      "idatInflated": true,
+      "filterTypes": [
+        2
+      ],
+      "fileBytes": 78002,
+      "sha256": "641317f7e76669cab046127ca769067b3cd097b4253903544aec9a6e140241ef",
+      "problems": [],
+      "alpha": {
+        "min": 255,
+        "max": 255,
+        "below255": 0
+      }
+    },
+    "N1-A_prime": {
+      "format": "png",
+      "width": 1000,
+      "height": 1536,
+      "bitDepth": 8,
+      "colorType": 6,
+      "interlace": 0,
+      "chunks": [
+        "IHDR",
+        "IDAT",
+        "IEND"
+      ],
+      "ancillary": [],
+      "crcValid": true,
+      "idatInflated": true,
+      "filterTypes": [
+        0
+      ],
+      "fileBytes": 41580,
+      "sha256": "669b9f0371ead45d2a562b1a1af3111fdb64d63e17498ef82b249a134154fe78",
+      "problems": [],
+      "alpha": {
+        "min": 255,
+        "max": 255,
+        "below255": 0
+      }
+    },
+    "N1-B": {
+      "format": "png",
+      "width": 1000,
+      "height": 1536,
+      "bitDepth": 8,
+      "colorType": 2,
+      "interlace": 0,
+      "chunks": [
+        "IHDR",
+        "IDAT",
+        "IEND"
+      ],
+      "ancillary": [],
+      "crcValid": true,
+      "idatInflated": true,
+      "filterTypes": [
+        0
+      ],
+      "fileBytes": 38246,
+      "sha256": "bcd40b69af70ecd42d3f5faf587bf4c6a239cf634b243a6071c6a037e2cddfa0",
+      "problems": []
+    },
+    "N1-C": {
+      "format": "jpeg",
+      "width": 1000,
+      "height": 1536,
+      "precision": 8,
+      "components": 3,
+      "hasSoi": true,
+      "hasEoi": true,
+      "fileBytes": 36624,
+      "sha256": "f81757950d86c7462055ec02eed1c408732befa2373dda6a6fd458c5f2569154",
+      "problems": []
+    },
+    "P2-A": {
+      "format": "png",
+      "width": 1000,
+      "height": 1536,
+      "bitDepth": 8,
+      "colorType": 6,
+      "interlace": 0,
+      "chunks": [
+        "IHDR",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IEND"
+      ],
+      "ancillary": [],
+      "crcValid": true,
+      "idatInflated": true,
+      "filterTypes": [
+        2
+      ],
+      "fileBytes": 74661,
+      "sha256": "e72eac23c807a089947f815fd73c69841fd1faa33fc4f6dd4547a59e7a9bee0d",
+      "problems": [],
+      "alpha": {
+        "min": 255,
+        "max": 255,
+        "below255": 0
+      }
+    },
+    "P2-A_prime": {
+      "format": "png",
+      "width": 1000,
+      "height": 1536,
+      "bitDepth": 8,
+      "colorType": 6,
+      "interlace": 0,
+      "chunks": [
+        "IHDR",
+        "IDAT",
+        "IEND"
+      ],
+      "ancillary": [],
+      "crcValid": true,
+      "idatInflated": true,
+      "filterTypes": [
+        0
+      ],
+      "fileBytes": 38937,
+      "sha256": "4537d6e154a67dad8424e13cb7c52aa44de9e025d9284910a97bb9129601a1f0",
+      "problems": [],
+      "alpha": {
+        "min": 255,
+        "max": 255,
+        "below255": 0
+      }
+    },
+    "P2-B": {
+      "format": "png",
+      "width": 1000,
+      "height": 1536,
+      "bitDepth": 8,
+      "colorType": 2,
+      "interlace": 0,
+      "chunks": [
+        "IHDR",
+        "IDAT",
+        "IEND"
+      ],
+      "ancillary": [],
+      "crcValid": true,
+      "idatInflated": true,
+      "filterTypes": [
+        0
+      ],
+      "fileBytes": 35404,
+      "sha256": "019090c4dd8e3896286487408ee0ce8b80238355626063aadff17ce329f819f5",
+      "problems": []
+    },
+    "P2-C": {
+      "format": "jpeg",
+      "width": 1000,
+      "height": 1536,
+      "precision": 8,
+      "components": 3,
+      "hasSoi": true,
+      "hasEoi": true,
+      "fileBytes": 33436,
+      "sha256": "f5e600e91499db9c5b20d473e9cb9fa4ba2a17cc288210fcfcad1de49b85b1a1",
+      "problems": []
+    },
+    "N2-A": {
+      "format": "png",
+      "width": 1000,
+      "height": 1536,
+      "bitDepth": 8,
+      "colorType": 6,
+      "interlace": 0,
+      "chunks": [
+        "IHDR",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IEND"
+      ],
+      "ancillary": [],
+      "crcValid": true,
+      "idatInflated": true,
+      "filterTypes": [
+        2
+      ],
+      "fileBytes": 74661,
+      "sha256": "e72eac23c807a089947f815fd73c69841fd1faa33fc4f6dd4547a59e7a9bee0d",
+      "problems": [],
+      "alpha": {
+        "min": 255,
+        "max": 255,
+        "below255": 0
+      }
+    },
+    "N2-A_prime": {
+      "format": "png",
+      "width": 1000,
+      "height": 1536,
+      "bitDepth": 8,
+      "colorType": 6,
+      "interlace": 0,
+      "chunks": [
+        "IHDR",
+        "IDAT",
+        "IEND"
+      ],
+      "ancillary": [],
+      "crcValid": true,
+      "idatInflated": true,
+      "filterTypes": [
+        0
+      ],
+      "fileBytes": 38937,
+      "sha256": "4537d6e154a67dad8424e13cb7c52aa44de9e025d9284910a97bb9129601a1f0",
+      "problems": [],
+      "alpha": {
+        "min": 255,
+        "max": 255,
+        "below255": 0
+      }
+    },
+    "N2-B": {
+      "format": "png",
+      "width": 1000,
+      "height": 1536,
+      "bitDepth": 8,
+      "colorType": 2,
+      "interlace": 0,
+      "chunks": [
+        "IHDR",
+        "IDAT",
+        "IEND"
+      ],
+      "ancillary": [],
+      "crcValid": true,
+      "idatInflated": true,
+      "filterTypes": [
+        0
+      ],
+      "fileBytes": 35404,
+      "sha256": "019090c4dd8e3896286487408ee0ce8b80238355626063aadff17ce329f819f5",
+      "problems": []
+    },
+    "N2-C": {
+      "format": "jpeg",
+      "width": 1000,
+      "height": 1536,
+      "precision": 8,
+      "components": 3,
+      "hasSoi": true,
+      "hasEoi": true,
+      "fileBytes": 33436,
+      "sha256": "f5e600e91499db9c5b20d473e9cb9fa4ba2a17cc288210fcfcad1de49b85b1a1",
+      "problems": []
+    },
+    "K1-Control": {
+      "format": "png",
+      "width": 1280,
+      "height": 800,
+      "bitDepth": 8,
+      "colorType": 2,
+      "interlace": 0,
+      "chunks": [
+        "IHDR",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IEND"
+      ],
+      "ancillary": [],
+      "crcValid": true,
+      "idatInflated": true,
+      "filterTypes": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "fileBytes": 22806,
+      "sha256": "0021e967f230040b9b6f2be53012023957786b4619f331caecd31fdd679be417",
+      "problems": []
+    },
+    "K1-A_identity": {
+      "format": "png",
+      "width": 1280,
+      "height": 800,
+      "bitDepth": 8,
+      "colorType": 6,
+      "interlace": 0,
+      "chunks": [
+        "IHDR",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IDAT",
+        "IEND"
+      ],
+      "ancillary": [],
+      "crcValid": true,
+      "idatInflated": true,
+      "filterTypes": [
+        2
+      ],
+      "fileBytes": 45706,
+      "sha256": "147a0979989e47d4ee896e9ca33b316529a02f2e5460a1a7c000378b21c6558f",
+      "problems": [],
+      "alpha": {
+        "min": 255,
+        "max": 255,
+        "below255": 0
+      }
+    }
+  },
+  "checks": [
+    "P1: RGB(A) == RGB(A_prime): true; RGB(A_prime) == RGB(B): true",
+    "N1: RGB(A) == RGB(A_prime): true; RGB(A_prime) == RGB(B): true",
+    "P2: RGB(A) == RGB(A_prime): true; RGB(A_prime) == RGB(B): true",
+    "N2: RGB(A) == RGB(A_prime): true; RGB(A_prime) == RGB(B): true"
+  ]
+}

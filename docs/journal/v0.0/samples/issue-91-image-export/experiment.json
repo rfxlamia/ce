@@ -1,0 +1,111 @@
+{
+    "id":  "issue-91-image-export",
+    "seed":  91,
+    "samplesPerCell":  10,
+    "jpegQuality":  0.92,
+    "provider":  "openrouter",
+    "model":  "typesafe/jev-1.14",
+    "requestCap":  185,
+    "preflightMax":  5,
+    "sources":  {
+                    "S1":  {
+                               "path":  "docs/journal/v0.0/samples/issue-91-image-export/sources/S1.png",
+                               "sha256":  "df0182819653ad1846eb28eb8a131497bf708839963165c1207e69cf30d18f4a"
+                           },
+                    "S2":  {
+                               "path":  "docs/journal/v0.0/samples/issue-91-image-export/sources/S2.png",
+                               "sha256":  "159890cba94627baa634c5bd84a898f58be56f351bd65aae3909dfb136364595"
+                           },
+                    "K1":  {
+                               "path":  "packages/ce/fixtures/jev/demo-app-screenshot.png",
+                               "sha256":  "0021e967f230040b9b6f2be53012023957786b4619f331caecd31fdd679be417"
+                           }
+                },
+    "cases":  [
+                  {
+                      "id":  "P1",
+                      "claim":  "the theme dropdown is fully visible inside the settings modal",
+                      "groundTruth":  "expected_reached",
+                      "source":  "S1",
+                      "kind":  "tall",
+                      "variants":  [
+                                       "A",
+                                       "A_prime",
+                                       "B",
+                                       "C"
+                                   ]
+                  },
+                  {
+                      "id":  "N1",
+                      "claim":  "the settings modal shows the current theme as Dark",
+                      "groundTruth":  "expected_not_reached",
+                      "source":  "S1",
+                      "kind":  "tall",
+                      "variants":  [
+                                       "A",
+                                       "A_prime",
+                                       "B",
+                                       "C"
+                                   ]
+                  },
+                  {
+                      "id":  "P2",
+                      "claim":  "the settings modal is open and shows both a theme selector and a language selector",
+                      "groundTruth":  "expected_reached",
+                      "source":  "S2",
+                      "kind":  "tall",
+                      "variants":  [
+                                       "A",
+                                       "A_prime",
+                                       "B",
+                                       "C"
+                                   ]
+                  },
+                  {
+                      "id":  "N2",
+                      "claim":  "the language dropdown is fully visible inside the settings modal",
+                      "groundTruth":  "expected_not_reached",
+                      "source":  "S2",
+                      "kind":  "tall",
+                      "variants":  [
+                                       "A",
+                                       "A_prime",
+                                       "B",
+                                       "C"
+                                   ]
+                  },
+                  {
+                      "id":  "K1",
+                      "claim":  "the page shows the Increment button and a counter with the value 0",
+                      "groundTruth":  "expected_reached",
+                      "source":  "K1",
+                      "kind":  "control",
+                      "variants":  [
+                                       "Control",
+                                       "A_identity"
+                                   ]
+                  }
+              ],
+    "preflight":  [
+                      {
+                          "case":  "P1",
+                          "variant":  "A"
+                      },
+                      {
+                          "case":  "P1",
+                          "variant":  "A_prime"
+                      },
+                      {
+                          "case":  "P1",
+                          "variant":  "B"
+                      },
+                      {
+                          "case":  "P1",
+                          "variant":  "C"
+                      },
+                      {
+                          "case":  "K1",
+                          "variant":  "Control"
+                      }
+                  ]
+}
