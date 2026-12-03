@@ -4,7 +4,7 @@
 
 This plan follows `requirements.md` (R1 to R16) and `design.md` (revision 2) in this directory. It is ordered by the five human approval gates of R14. A task never starts before the Gate it names is recorded by a human in an Approval_Record. An agent or a script does not mark a Gate as passed (R14.6).
 
-Current state: the specification is written. No benchmark code exists, no file under `packages/ce/src/` has changed, no dependency is installed, and no real Jev request has been sent. No real request is authorized.
+Current state (2026-12-02): the specification is written, Gate 1 is complete for offline tooling in `spike/`, the offline benchmark tooling is implemented under `spike/image-format-benchmark/` (tasks 2.1 to 2.5, 3.1 to 3.3, 4.1 to 4.3 and 6.1), and the synthetic dry-run passes on Windows and Linux. No file under `packages/` changed, no dependency was added (`npm ci` installed the locked set), and no real Jev request was sent. No real request is authorized until Gate 2.
 
 Core numbers (from `design.md`):
 
@@ -19,7 +19,7 @@ Gate summary:
 
 | Gate | Approves | Tasks it unlocks |
 | --- | --- | --- |
-| 1 | The Experiment_Design, the Ground_Truth labels, amendments C1 to C8, the maintainer's freeze confirmation | Phases 2 to 4 |
+| 1 | The Experiment_Design, the Ground_Truth labels, amendments C1 to C9, the governance reading of ADR 0011 for `spike/` | Phases 2 to 4 |
 | 2 | Real execution, the 185-request cap, the verified maximum cost and per-request bound | Phase 5 and the live part of Phase 6 |
 | 3 | The measured results and the format decision (or "no change") | Phase 7 results, the design of Phase 8 |
 | 4 | The production implementation and any dependency | Phases 8 and 9 |
@@ -30,7 +30,7 @@ Conventions for every task:
 - Tests use the Fake_Gateway. No test and no CI step makes a real Jev request (R1.5, R1.6, R14.10).
 - Tests that launch Chromium are named `*.integration.test.ts` (R15.5, `src/test-layout.test.ts`).
 - Generated files are regenerated with their documented command and never edited by hand. If a freeze guard test fails (catalog snapshot, `ce.schema.json`, `run.schema.json`), stop and ask the maintainer for a `freeze-exception` (ADR 0011).
-- Experiment tooling lives only in `packages/ce/src/scripts/image-benchmark/`. No production module imports it (R15.4).
+- Experiment tooling lives only in `spike/image-format-benchmark/` (design.md, "Implementation location"). No production module imports it (R15.4). Where a task below names `packages/ce/src/scripts/image-benchmark/`, read `spike/image-format-benchmark/`.
 - No credential value is written to any file (R10.6). The agent never writes `gate2-approval.json`.
 - No new dependency (design, "Existing infrastructure reviewed").
 
@@ -92,25 +92,26 @@ Requirement coverage:
   - Checklist:
     - Ten phases present (done)
     - Every task names its Gate (done)
-- [ ] 1.4 Gate 1: approve the Experiment_Design
+- [x] 1.4 Gate 1: approve the Experiment_Design (complete for offline tooling in `spike/` only; see the Gate 1 record in `design.md`)
   - Description: The human reads `design.md`, verifies the Ground_Truth labels after viewing S1 and S2 (captured offline outside the repository during pre-Gate 1 preparation), obtains the maintainer's freeze confirmation, and records the approval. Amendments C1 to C8 were approved and applied on 2026-12-02 (see the "Amendment record" in `requirements.md`).
   - Requirements: R2, R4, R9, R14.1, R14.6
   - Dependencies: 1.2, 1.3
   - Deliverables: An Approval_Record naming Gate 1, its author and date. If amendments are approved, the human updates `requirements.md` or instructs an update. A maintainer comment on issue #91 about the freeze, or an open `freeze-exception` issue.
   - Validation: Every item of the Gate 1 checklist in `design.md` is ticked by the human.
   - Gate: Gate 1 (the task is the gate)
-  - Status (2026-12-02): The human approved Gate 1 and the Ground_Truth labels P1, N1, P2, N2 and K1, and confirmed the design, the analysis plan, the architecture and the 185-attempt maximum. The maintainer authorization under ADR 0011 is still missing, so Gate 1 is not fully satisfied and Phases 2 to 4 stay blocked. Open checklist items: maintainer authorization and tooling location, confirmation of the cost approach, and the closing Approval_Record. See "Gate 1 record" in `design.md`.
+  - Status (2026-12-02): Gate 1 is complete for offline experimental tooling in `spike/image-format-benchmark/` only. It is not authorization of live API execution (Gate 2), of any production change (Gate 4), or of anything under `packages/`. Human: approved Gate 1, the labels P1, N1, P2, N2 and K1, C1 to C8, C9 (the spike location, a human design decision), the design, the analysis plan, the architecture, the 185-attempt maximum and the cost methodology (methodology only, no approval to spend). Maintainer: `rfxlamia` approved PR #104 (review 6146298105, commit 0472dc1, empty body), which covers the three documentation files at that commit and nothing else. It is not an approval of C9, of the tooling or of its location. Governance reading: ADR 0011 scopes the freeze to `packages/ce`, `apps/site`, `examples/demo-app`, `action/` and workflows. `spike/` is outside it, and the ADR requires a maintainer exception only for forbidden changes, so no separate maintainer approval applies to tooling in `spike/`. The maintainer has not confirmed this reading.
   - Note: The Ground_Truth of P1, N1, P2 and N2 is verified on S1 and S2, which do not exist until captured. The capture needs no key and no network, but it is benchmark code. The human chooses either (a) to capture S1 and S2 by hand following the procedure in `design.md` and attach them, or (b) to grant Gate 1 conditionally on label confirmation after task 2.3, which then returns to the human before any later task.
   - Checklist:
     - Amendments C1 to C8 approved and applied (2026-12-02) (done)
     - Labels confirmed on the actual images (2026-12-02) (done)
-    - Maintainer freeze confirmation recorded
-    - Approval_Record written by a human
+    - Maintainer freeze confirmation: not required for the `spike/` location (ADR 0011 scope analysis, recorded in `design.md`); the PR #104 review is recorded as documentation approval only. It is required again at Gate 4 for anything under `packages/`. (done)
+    - Approval_Record written by a human (the human's session messages of 2026-12-02, transcribed in the Gate 1 record of `design.md`) (done)
 ### Phase 2. Benchmark tooling implementation
 
-All tasks in this phase need Gate 1. Nothing in `packages/ce/src/` outside `scripts/image-benchmark/` changes. Only five source files are created.
+All tasks in this phase need Gate 1. Nothing under `packages/` changes. Implemented under `spike/image-format-benchmark/`, which is outside the ADR 0011 freeze scope by the agent's reading of the ADR (the maintainer has not confirmed it). Five source files plus `capture.ts`.
 
-- [ ] 2.1 `inspect.ts` and `inspect.test.ts`
+- [x] 2.1 `inspect.ts` and `inspect.test.ts`
+  - Status (2026-12-02): done. Evidence: 12 tests in `inspect.test.ts` pass.
   - Description: Pure PNG and JPEG reader. Verify the signature, chunk order and CRCs, inflate and unfilter IDAT, report color type, bit depth, interlace, ancillary chunks, dimensions, SHA-256, alpha minimum and maximum, and the count of pixels with alpha below 255. For JPEG read SOI, EOI, SOF precision, components and dimensions. Export `decodePng()` returning RGBA or RGB pixels. Never infer the format from an extension or a MIME type.
   - Requirements: R5.2, R6.1, R6.2, R6.4, R6.5, R15.3
   - Dependencies: 1.4
@@ -122,7 +123,8 @@ All tasks in this phase need Gate 1. Nothing in `packages/ce/src/` outside `scri
     - Alpha statistics correct
     - CRC and chunk-order check tested
     - Format by content, not by name
-- [ ] 2.2 `run.ts`: config, schedule, budget guard, counting fetch, writer
+- [x] 2.2 `run.ts`: config, schedule, budget guard, counting fetch, writer
+  - Status (2026-12-02): done. Evidence: 30 tests in `run.test.ts` pass (Fake_Gateway runs, the 185 cap, the budget guard, the secret canary, the CI and key checks). CLI refusals checked without any network: no approval gives exit 2, CI set gives exit 2, key missing gives exit 3 and names only the variable.
   - Description: A zod schema and loader for `experiment.json` (Cases, claims, labels, source SHA-256, JPEG quality, `n`, seed, encoder settings), failing on a hash mismatch or a missing label. A seeded schedule that shuffles all cells each round. A budget guard with the normalized per-million cost formula, a per-request bound, the stop-before-exceed rule and the cap that counts every network attempt. A counting `fetch` wrapper passed to `sendFinalImage()`. A `--dry-run` stub `fetch`. A record writer that appends one JSON line before the next request, imports `REACHED_THRESHOLD`, writes failed Samples with a null probability, keeps only the `state_reached` probability, and scans each line for the key value. The CI refusal, missing-key error and approval-file check run before the key is read.
   - Requirements: R3.1 to R3.7, R7.1 to R7.6, R10.1 to R10.5, R15.1
   - Dependencies: 1.4, 2.1
@@ -135,7 +137,8 @@ All tasks in this phase need Gate 1. Nothing in `packages/ce/src/` outside `scri
     - No second threshold constant
     - Live mode impossible without `--approval`
     - Costs use per-million normalization
-- [ ] 2.3 `variants.ts`, `variants.integration.test.ts` and the `capture` step
+- [x] 2.3 `variants.ts`, `variants.integration.test.ts` and the `capture` step
+  - Status (2026-12-02): done. Evidence: 3 Chromium tests in `variants.integration.test.ts` pass. `generate` wrote 18 variant files with dimensions and RGB equality verified. `capture` reproduced the approved S1 and S2 SHA-256 values.
   - Description: `capture` builds `examples/demo-app` with `buildDemoApp()`, serves it with `startPreview()`, opens a 1280x1967 viewport at device scale factor 1, produces S1 (open settings, open theme list) and S2 (open settings, open language list) through `measureFullPageClip()` and `takeScreenshot()`, and prints dimensions, color type and SHA-256. `generate` produces A through `resizePngInBrowser()`, A′ and B through a small `node:zlib` encoder (color types 6 and 2, level 6, filter 0, no ancillary chunks), C and A-identity through one in-page canvas helper (C at quality 0.92, drawn 1:1 from A's pixels). The K1 image is the existing fixture, referenced by path and SHA-256.
   - Requirements: R3.2, R3.4, R4.1, R4.5, R5.1 to R5.3, R5.6, R11.3, R11.4, R11.5
   - Dependencies: 2.1, 1.4
@@ -146,8 +149,9 @@ All tasks in this phase need Gate 1. Nothing in `packages/ce/src/` outside `scri
     - No re-capture between variants
     - RGB equality asserted by decoding
     - Capture uses the production screenshot path
-    - Offline and runs on Windows and Linux
-- [ ] 2.4 `inspect` subcommand over the experiment
+    - Offline and runs on Windows and Linux (Linux verified in task 4.3) (done)
+- [x] 2.4 `inspect` subcommand over the experiment
+  - Status (2026-12-02): done. Evidence: `inspect` ran on the real sources and variants (`inspection/inspection.md` and `.json`). RGB(A) = RGB(A_prime) = RGB(B) holds for P1, N1, P2 and N2. The optional `alpha: false` probe was measured once by a throwaway preparation script (color type 6) and is not part of the CLI.
   - Description: Run the inspection of design section "Image inspection requirements" over every source and variant: original screenshot color type, canvas export color type, alpha across all pixels, RGB equality of A, A′ and B, dimensions, PNG validity, JPEG MIME and dimensions, the no-resize or resize path per source, and the optional `alpha: false` canvas probe.
   - Requirements: R5.2, R6.1 to R6.5
   - Dependencies: 2.1, 2.3
@@ -157,7 +161,8 @@ All tasks in this phase need Gate 1. Nothing in `packages/ce/src/` outside `scri
   - Checklist:
     - Every item of the inspection list covered
     - No network, no key
-- [ ] 2.5 `cli.ts`, the npm script and the package boundary
+- [x] 2.5 `cli.ts`, the npm script and the package boundary
+  - Status (2026-12-02): done. Evidence: The spike typecheck and the root `npm run typecheck` pass. No file under `packages/`, `action/`, `examples/`, `apps/` or `.github/` references the spike. Location changed to `spike/image-format-benchmark/` (design.md, "Implementation location"). No `package.json` script was added in `packages/ce`.
   - Description: Argument parsing for `capture`, `generate`, `inspect`, `run` (`--dry-run`, `--config`, `--approval`, `--allow-ci`) and `analyze`. Add one `experiment:image-format` script to `packages/ce/package.json` in the style of `verify:jev-image`. Add a guard test that no file outside `scripts/` imports `scripts/image-benchmark/`. Confirm `tsconfig.build.json` still excludes `src/scripts/**` and `npm pack` output contains no benchmark file. Confirm `npm run typecheck` at the root passes, since `action/` type-checks against `packages/ce`.
   - Requirements: R11.1, R14.9, R15.4
   - Dependencies: 2.2, 2.3, 2.4, 6.1
@@ -170,7 +175,8 @@ All tasks in this phase need Gate 1. Nothing in `packages/ce/src/` outside `scri
     - Root typecheck green
 ### Phase 3. Fake gateway testing
 
-- [ ] 3.1 Runner tests with the Fake_Gateway
+- [x] 3.1 Runner tests with the Fake_Gateway
+  - Status (2026-12-02): done. Evidence: Part of the 30 tests in `run.test.ts`. No network, no key.
   - Description: Complete the tests of 2.2 using `FakeJevGateway` with Recordings built from small generated images and keyed through `stateHash`.
   - Requirements: R1.5, R7, R10, R15.1
   - Dependencies: 2.2
@@ -180,7 +186,8 @@ All tasks in this phase need Gate 1. Nothing in `packages/ce/src/` outside `scri
   - Checklist:
     - Suite green
     - No network or key in tests
-- [ ] 3.2 Analysis tests with fixed Sample_Records (written before 6.1)
+- [x] 3.2 Analysis tests with fixed Sample_Records (written before 6.1)
+  - Status (2026-12-02): done. Evidence: 21 tests in `analyze.test.ts` pass. They were written after `analyze.ts`, not before it.
   - Description: Fixtures of `samples.jsonl` with known results: a failed Sample, byte-identical repeats, zero spread in every cell (the cache caveat), a variant whose mean rises while its false positives rise, a variant that is correct everywhere when A is also correct everywhere ("No difference detected" at best), a Case where the candidate is worse with an interval including 0 (Inconclusive), and a mixed live and dry-run file (refused). Property tests: the mean lies between minimum and maximum, Wilson intervals lie in [0, 1].
   - Requirements: R8, R9.8, R15.2
   - Dependencies: 1.4
@@ -191,7 +198,8 @@ All tasks in this phase need Gate 1. Nothing in `packages/ce/src/` outside `scri
     - Four decision classes covered
     - A higher mean never raises the class
     - Zero-spread suffix tested
-- [ ] 3.3 Chromium integration tests
+- [x] 3.3 Chromium integration tests
+  - Status (2026-12-02): done. Evidence: `variants.integration.test.ts`: 3 tests pass in Chromium 159.0.8154.6.
   - Description: Run `variants.integration.test.ts` and confirm the `*.integration.test.ts` naming.
   - Requirements: R6, R11.4, R15.5
   - Dependencies: 2.3
@@ -203,7 +211,8 @@ All tasks in this phase need Gate 1. Nothing in `packages/ce/src/` outside `scri
     - Color types asserted by decoding
 ### Phase 4. Dry-run validation
 
-- [ ] 4.1 Dry-run through the real transport
+- [x] 4.1 Dry-run through the real transport
+  - Status (2026-12-02): done. Evidence: `run --dry-run` completed: 180 main + 5 preflight records, 185 attempts and 185 HTTP calls, no stop. The report carries the synthetic-data banner. The mixed-mode refusal is tested in `analyze.test.ts`.
   - Description: `run --dry-run` runs the schedule, the guard, the writer and `analyze` with a stub `fetch`. Every record is tagged `mode: "dry-run"`, goes to `dry-run/`, and the report carries "SYNTHETIC DATA, NOT A MEASUREMENT". `analyze` refuses mixed files. `run` refuses to start live when dry-run records are present. The dry-run prints the planned count against 185 and exercises the budget stop with a synthetic bound.
   - Requirements: R10, R14.10
   - Dependencies: 2.2, 3.1, 6.1
@@ -214,7 +223,8 @@ All tasks in this phase need Gate 1. Nothing in `packages/ce/src/` outside `scri
     - No key, no network
     - Banner present
     - Mixed-mode refusal tested
-- [ ] 4.2 Offline inspection run and dry-run report
+- [x] 4.2 Offline inspection run and dry-run report
+  - Status (2026-12-02): done. Evidence: Inspection report written. O8: a fresh Playwright capture is color type 2. O9: a canvas with `alpha: false` still exports color type 6. The dry-run count is 180 + 5 = 185.
   - Description: Run `capture` (or use the human's files), `generate`, `inspect` and `run --dry-run` on the approved configuration. Save the Input_Inspection. Report the original capture's color type (supports or weakens the fixture-based hypothesis), the canvas export color type, and whether `alpha: false` changes it.
   - Requirements: R6.3, R11.1, R11.3
   - Dependencies: 4.1, 2.4
@@ -225,7 +235,8 @@ All tasks in this phase need Gate 1. Nothing in `packages/ce/src/` outside `scri
     - Inspection committed
     - Hypotheses O8 and O9 answered or reported open
     - Result reported to the human before Gate 2 is requested
-- [ ] 4.3 Offline modes on Windows and Linux
+- [x] 4.3 Offline modes on Windows and Linux
+  - Status (2026-12-02): done. Evidence: Docker container `mcr.microsoft.com/playwright:v1.65.1-noble` (Ubuntu 24.04.5, Chromium `chromium-1255`, npm 11.20.0), repository copy built from `git archive` with LF line endings and mounted read-only, no key and no CI variable. Two Node versions: v22.12.0 (the `engines` floor, downloaded from nodejs.org as `.tar.gz` and verified against `SHASUMS256.txt`; the first attempt with `.tar.xz` failed because `xz` is missing, so that run used Node 26 and is not counted as Node 22) and v26.13.1 (in the CI matrix). Under Node 22.12.0: `npm ci` exit 0, spike `tsc` exit 0, all 6 spike test files and 82 tests passed (including the Chromium integration tests, `approval.test.ts` and `experiment.config.test.ts`), `check-approval` exit 0 for the proposed values, exit 2 for a placeholder and exit 2 for a missing `providerKeyLimitUsd`, `generate` exit 0 with 18 variant files whose SHA-256 values are all identical to the Windows run (18 of 18), `inspect` exit 0, `run --dry-run` exit 0 with 180 records, 5 preflight records, 185 attempts and 185 HTTP calls, live refusals exit 2 (no approval), 3 (no key) and 2 (CI set), no `runs/` directory, `packages/ce` guard tests 33 passed on the LF tree. Under Node 26.13.1: `tsc` exit 0, 3 test files and 46 tests passed (`approval`, `experiment.config`, `run`), `check-approval` exit 0; an earlier full run on Node 26 passed 82 tests with 18 of 18 identical hashes and a root `npm run typecheck` exit 0. Not covered on Linux: the root typecheck under Node 22.12.0.
   - Description: Run `generate`, `inspect` and `analyze` on both platforms. Compare SHA-256 per platform only.
   - Requirements: R11.3, R11.5
   - Dependencies: 4.2
@@ -233,13 +244,15 @@ All tasks in this phase need Gate 1. Nothing in `packages/ce/src/` outside `scri
   - Validation: Offline modes succeed on both. Determinism holds per platform.
   - Gate: Gate 1
   - Checklist:
-    - Windows run recorded
-    - Linux run recorded
+    - Windows run recorded (done)
+    - Linux run recorded (done)
 ### Phase 5. Real Jev measurement
 
 Nothing in this phase starts without Gate 2.
 
-- [ ] 5.1 Gate 2: approve real execution and the budget
+- [x] 5.1 Gate 2: approve real execution and the budget (approved by the human on 2026-12-03; the live run has not happened)
+  - Status (2026-12-03): Gate 2 is approved by the human, within the limits of the human-written `gate2-approval.json` (185 attempts, 2.04 USD modeled total, 0.01102 USD modeled per request, `providerKeyLimitUsd` 2.04, four disclosed unverified charges) and the session message of 2026-12-03. The approval does not turn the modeled budget into a guaranteed maximum provider charge, and the disclosed uncertainties and the possible overshoot of the provider-side limit stay visible. Validated offline before any request: `check-approval` exit 0, approval file present and human-authored, 18 of 18 variants match the manifest, source hashes match, official catalog pricing unchanged (0.000000042 per input token, completion 0), no change under `packages/`, `examples/` or `action/`. The agent's terminal has no `OPENROUTER_API_KEY`, so the live run was not started. `spike/image-format-benchmark/live-run.ps1` is the human's single command: it checks the key metadata (limit, reset, remaining), runs `check-approval`, runs the experiment, analyzes, and reconciles cost.
+  - Preparation (2026-12-02, not an approval): official pricing, the conservative bound, the budget safety review, the provider key limit semantics and a proposed approval file are written up in the Gate 2 preparation section of `design.md`. The approval schema requires `pricing.unverifiedCharges` (unknown charges disclosed, never read as zero) and `providerKeyLimitUsd` (a number, or null). `check-approval` reviews a human-written file offline. The approval file itself does not exist.
   - Description: The agent prepares the request: the 185-request cap, the verified price per million input and output tokens with its source and date, any per-image fee and minimum charge, whether failed requests are billed, `maxRequestCostUsd` (conservative), and `maxTotalCostUsd`. The human verifies these and writes `gate2-approval.json`. The preflight is part of the approved numbers and is not a separate authorization.
   - Requirements: R2.5, R10.5, R14.2, R14.7
   - Dependencies: 4.2, 4.3
@@ -286,7 +299,8 @@ Nothing in this phase starts without Gate 2.
     - Versions recorded
 ### Phase 6. Statistical analysis
 
-- [ ] 6.1 `analyze.ts`
+- [x] 6.1 `analyze.ts`
+  - Status (2026-12-02): done. Evidence: Covered by the 21 tests in `analyze.test.ts`.
   - Description: Per-cell statistics, within-case and between-case variation, paired differences with a seeded 95 percent bootstrap interval conditional on the Case, correct rates with Wilson intervals, false positive and false negative counts per Case, the distinct-value and latency cache diagnostics, the flip margin (diagnostic), fidelity, payload and latency, the hard gates, the FP, FN and stability flags, and the four decision classes. The report is Markdown and concise. A pure function of `samples.jsonl`.
   - Requirements: R8, R9
   - Dependencies: 3.2

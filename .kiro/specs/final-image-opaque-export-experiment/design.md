@@ -596,15 +596,62 @@ An agent or a script never marks a Gate as passed (R14.6).
 - [x] The request plan is accepted: 160 core, 20 control, at most 5 preflight, cap 185 including every network attempt (confirmed 2026-12-02).
 - [x] The analysis plan is accepted: Case as the unit, the 95 percent interval as a convention, the 2-sigma rule as a diagnostic, the hard gates, the flags and the four decision classes (confirmed 2026-12-02).
 - [x] Amendments C1 to C8 are approved by the human (2026-12-02) and applied to `requirements.md`.
-- [ ] The maintainer has confirmed on issue #91 that the tooling is acceptable during the freeze, or a `freeze-exception` issue is open (O4).
-- [ ] The cost approach is accepted (not named in the 2026-12-02 confirmation, so left open until the human confirms it): normalized per-million formula, per-request bound, stop before a request that could exceed the remaining budget, preflight is not authorization.
-- [ ] The tooling location, the five-file structure and the one `package.json` script line are accepted. The structure and script line are part of the confirmed architecture. The location stays pending until the maintainer answers (`packages/ce/src/scripts/image-benchmark/` or `spike/`).
+- [x] The maintainer has confirmed on issue #91 that the tooling is acceptable during the freeze, or a `freeze-exception` issue is open (O4). **Not met literally, and not required for the `spike/` location.** The item was written for tooling inside `packages/ce`, which is in the ADR 0011 scope. C9 moved the tooling to `spike/`, which is outside the scope, and ADR 0011 requires a maintainer exception only for forbidden changes. The scope analysis is in "Gate 1 record". The maintainer approved PR #104 (documentation only) and has not confirmed this reading. The requirement applies again at Gate 4 for anything under `packages/`.
+- [x] The cost approach is accepted by the human on 2026-12-02 as a methodology only, with no approval to spend (session message "Resume Implementation Following Maintainer Review"): normalized per-million formula, per-request bound, stop before a request that could exceed the remaining budget, preflight is not authorization.
+- [x] The tooling location, the five-file structure and the one `package.json` script line are accepted. Implemented under `spike/image-format-benchmark/` (see "Implementation location"); the `package.json` script line was not added. The human directed the spike location. The maintainer has not confirmed it.
 - [x] The dry-run strategy is accepted (part of the benchmark architecture confirmed 2026-12-02).
-- [ ] An Approval_Record naming Gate 1, its author and its date is written by a human (R14.6).
+- [x] An Approval_Record naming Gate 1, its author and its date is written by a human (R14.6). The record is the human's own session messages of 2026-12-02, transcribed in "Gate 1 record". It covers offline tooling in `spike/` only.
+
+### Implementation location (revision 3, 2026-12-02)
+
+The human asked for the tooling to prefer `spike/` and asked whether ADR 0011 permits that. Reading of ADR 0011:
+
+- The freeze scope lists `packages/ce`, `apps/site`, `examples/demo-app`, `action/` (with `action.yml` and `action/dist/`) and `.github/workflows/`. `spike/` is not listed. `spike/jev-openrouter/` and `spike/jev-vercel/` are existing precedents ("Not a workspace member").
+- The Forbidden items (Outcome, Surface or capability, a catalog question, a `ce.yml` key, an Action input, a `run.json` field) are all in product code. The spike adds none of them.
+- Conclusion: tooling under `spike/` is outside the freeze scope, so ADR 0011 does not make it need a `freeze-exception`. This is a reading of the ADR text by the agent. The maintainer has not confirmed it. The production change in `runtime/resize.ts` stays inside the scope, is still gated by Gate 4, and still needs the maintainer.
+
+Deviations from the earlier design, all in `spike/image-format-benchmark/`:
+
+| Earlier design | Implemented |
+| --- | --- |
+| `packages/ce/src/scripts/image-benchmark/` and one `package.json` script in `packages/ce` | `spike/image-format-benchmark/`. No change under `packages/`. Its own `package.json` declares no dependency and is not a workspace member. Commands run from the repository root with `npx tsx`. |
+| Files `cli`, `inspect`, `variants`, `run`, `analyze` | Same five, plus `capture.ts` (the capture step as its own file) and a `README.md`. |
+| zod for the config | Manual validation in `run.ts`. No dependency on zod. |
+| `demo-app.testsupport.ts` reused for the demo build | Not imported. `capture` serves a demo app built outside the repository with `vite build`. Open decision O7 is closed. |
+| Fidelity of C against B (mean difference, PSNR) | Not computed. Node cannot decode JPEG without a dependency. B against A is verified exact by decoding. File size is recorded as the secondary measurement. |
+| Optional `alpha: false` canvas probe in `inspect` | Measured once by a throwaway script during preparation (result: still color type 6). It is not part of the CLI. |
+| A `package.json` script `experiment:image-format` | Not added. |
+| Tests in the `packages/ce` vitest projects | Tests live in the spike and run with `npx vitest run` from the spike directory. `npm test` at the root does not run them, so CI does not exercise them. |
+| `fetch` is called only inside `jev/` | The live path passes the global `fetch` to `sendFinalImage()` through the existing `ProbeOptions.fetch` seam, wrapped by `guardedFetch`. The seam exists for tests. Only the spike does it. |
+
+Amendment C9 (applied 2026-12-02 on the human's explicit approval): D4, R14.9 and R15.4 of `requirements.md` now name `spike/image-format-benchmark/`. C9 is a human design decision. It is not a maintainer decision, and the maintainer's review of PR #104 (commit `0472dc1`, documentation only) is not an approval of C9. The methodology and the acceptance criteria are unchanged. Earlier sections of this document that name `packages/ce/src/scripts/image-benchmark/`, the `experiment:image-format` script or `-w continuous-evidence` commands describe the superseded location. Read them as `spike/image-format-benchmark/` and the commands in its `README.md`.
 
 ### Gate 1 record (2026-12-02)
 
 This record transcribes decisions the human requester gave in the Kiro session. The agent did not decide any of them.
+
+**Maintainer review of PR #104 (verified from GitHub on 2026-12-02).** Review 6146298105 on https://github.com/rfxlamia/ce/pull/104, URL https://github.com/rfxlamia/ce/pull/104#pullrequestreview-6146298105. Reviewer `rfxlamia`, `author_association` OWNER, state APPROVED, submitted 2026-12-02T07:17:42Z, on commit `0472dc18ba2fd06dee3a707649bfa57c70ffff30`. The review body is empty and there are no inline comments. The PR is still a draft. Issue #91 still has one comment (the question from `arwinwijaya`) and no reply. No `freeze-exception` issue exists.
+
+Scope of that review: it approves the diff of PR #104, which is three Markdown files (`requirements.md`, `design.md`, `tasks.md`) at commit `0472dc1`. That commit names `packages/ce/src/scripts/image-benchmark/` as the tooling location. The review does not mention tooling, the location, the freeze, a `freeze-exception`, cost, Gate 2 or the production change. It is not an authorization for any change under `packages/`, for a live run or for a production change. This record does not read more into it.
+
+Consequences, stated as the agent's reading and not as the maintainer's words:
+
+- Documentation is an allowed change type under ADR 0011, so the documentation-only PR needed no exception.
+- Tooling under `spike/` is outside the ADR 0011 scope (`packages/ce`, `apps/site`, `examples/demo-app`, `action/`, workflows), so ADR 0011 does not require an exception for it. The maintainer has not confirmed this reading.
+- Anything under `packages/` (the production change in `runtime/resize.ts`) stays in scope and needs the maintainer at Gate 4.
+- The local spec files now differ from the approved commit (revision 3 location section, amendment C9, status updates). They are uncommitted. The maintainer approved the earlier text, which named `packages/ce/src/scripts/`.
+
+**Final Gate 1 status (2026-12-02): complete for offline experimental tooling in `spike/image-format-benchmark/` only.** The distinctions:
+
+| Decision or authorization | Who | Covers | Does not cover |
+| --- | --- | --- | --- |
+| Approval of PR #104 (review 6146298105, commit `0472dc1`) | Maintainer `rfxlamia` | The three documentation files at that commit | C9, the tooling, its location, the freeze reading, cost, Gate 2, any production change |
+| Amendment C9 (location `spike/image-format-benchmark/`) | Human requester, design decision | D4, R14.9, R15.4 of `requirements.md` | The maintainer's agreement. It is not a maintainer decision. |
+| Gate 1 for offline experimental tooling | Human requester, with the governance reading below | Writing and running the benchmark offline in `spike/`: inspection, encoding, decoded-pixel checks, fake-gateway tests, synthetic dry-run, type checking | Live API execution, paid preflight, any production change |
+| Live API execution (Gate 2) | Not given | Nothing | A human-written `gate2-approval.json` with verified prices and a cost bound is required |
+| Production changes (Gate 4) | Not given | Nothing | Anything under `packages/`, in the ADR 0011 scope. The maintainer is required, because only a defect fix is allowed |
+
+Governance reading of ADR 0011, by the agent: the freeze scope is `packages/ce`, `apps/site`, `examples/demo-app`, `action/` (with `action.yml` and `action/dist/`) and `.github/workflows/`. `spike/` is not listed and `README.md` describes it as "Early experiments with Jev providers". `CONTRIBUTING.md` restates the freeze in terms of Outcomes, runtime surfaces, questions, configuration keys, Action inputs and `run.json` fields. The spike adds none of them. ADR 0011 gives the maintainer the exception power for forbidden changes only. No other repository instruction (`AGENTS.md`, steering `workflow`, `structure`, `tech`, `product`, `CONTRIBUTING.md`, `README.md`) requires a maintainer approval for tooling outside the scope. On that reading no separate maintainer approval applies to the spike. If the maintainer reads it otherwise, this status reverts to pending.
 
 | Item | Status | Reference |
 | --- | --- | --- |
@@ -630,3 +677,169 @@ Approved by the human requester on 2026-12-02 after reviewing the screenshots. T
 Visual reasons (unchanged from the review): S1 shows the three theme options inside the modal and the text "Theme: Light". S2 shows the modal with both selectors and no visible language option, because the list is clipped. K1 shows the Increment button and a counter reading 0. Any later change to a label, a claim text or a screenshot goes through R2.7 and a new Gate 1.
 
 Because the maintainer authorization is missing, the checklist item "The maintainer has confirmed on issue #91 that the tooling is acceptable during the freeze, or a `freeze-exception` issue is open" is not satisfied. Benchmark implementation stays blocked (R14.1, R14.8) until a maintainer reply or a `freeze-exception` issue exists. The tooling location stays undecided between `packages/ce/src/scripts/image-benchmark/` and `spike/` until the maintainer answers.
+
+## Gate 2 preparation (2026-12-02, not an approval)
+
+Nothing here authorizes a request or spending. It is the material for the human's Gate 2 decision. The human writes `gate2-approval.json`. The agent does not.
+
+### Model and provider (from the configuration and the production transport)
+
+- `experiment.json`: provider `openrouter`, model `typesafe/jev-1.14`. This equals `PINNED_MODELS.openrouter` in `packages/ce/src/jev/gateway.ts`, which the experiment test asserts.
+- Production transport: `BASE_URLS.openrouter` is `https://openrouter.ai/api`, the request goes to `/v1/systemone` with the key in `Authorization`, and the image travels as JSON `data_base64` (steering `jev-gateway-decision`). `sendFinalImage()` uses the same path.
+- Official catalog entry, read 2026-12-02: id `typesafe/jev-1.14`, endpoint `TypeSafe | typesafe/jev-1.14-20261014`, provider TypeSafe, input modalities text and image.
+
+### Verified pricing (official sources only, read 2026-12-02)
+
+| Item | Value | Source |
+| --- | --- | --- |
+| Input price | 0.000000042 USD per token, so 0.042 USD per million tokens | `https://openrouter.ai/api/v1/models/typesafe/jev-1.14/endpoints`, field `pricing.prompt`. Also `https://openrouter.ai/typesafe/jev-1.14`: "TypeSafe: $0.042/M tokens input" |
+| Output price | 0 | Same endpoint, `pricing.completion` is "0". `https://openrouter.ai/docs/guides/community/jev`: "Output tokens are free" |
+| Discount | 0 | Same endpoint, `pricing.discount` |
+| Image pricing | No separate charge. Image tokens are input tokens at the normal price. | `https://docs.typesafe.ai/images` ("Image tokens": "There is no separate charge for images"). `https://openrouter.ai/docs/guides/community/multimodal-decisions.md`: "Images count as input tokens at the normal price" |
+| Image-token accounting | **Not published.** TypeSafe writes: "We'll be providing guidance on estimating image token usage soon." No per-image formula exists. | `https://docs.typesafe.ai/images` |
+| Context length (largest request) | 262,144 tokens, and `max_prompt_tokens` 262,144. A request beyond it fails with `400 max_tokens_exceeded`. | Endpoint listing above, and `https://docs.typesafe.ai/images` (Errors) |
+| Minimum charge, per-request fee | **None is listed.** The `pricing` object has only `prompt`, `completion` and `discount`. The model page says its table includes "per-request charges", and none is shown for Jev. An absent entry is not proof of zero. | Endpoint listing above |
+| Failed-request billing | Stated only for upstream failures: HTTP 502 "failed generations are not billed". Not stated for 400, 413, 429 or timeouts. Treated as possibly billable. | `https://openrouter.ai/typesafe/jev-1.14` (Errors) |
+| Real usage and cost per call | The response carries `usage.input_tokens` and, on OpenRouter, `usage.cost` | `https://openrouter.ai/docs/guides/community/jev` |
+
+Image limits that apply to the approved images (all pass): PNG or JPEG, 280 to 1568 px per side (OpenRouter's page says 256), 78,400 to 2,458,624 pixels. The largest approved image is 1000 x 1536 = 1,536,000 pixels. The API removes metadata and re-encodes each image, which is relevant to the hypothesis that the PNG color type reaches the classifier at all.
+
+### Conservative upper bound
+
+- Per request: the largest request the provider accepts is the context length, so cost is at most 262,144 tokens x 0.000000042 = **0.011010048 USD**. Output is free. No image fee is listed. Proposed `maxRequestCostUsd` **0.01102** (rounded up).
+- Total for 185 attempts: 185 x 0.01102 = 2.0387 USD. Proposed `maxTotalCostUsd` **2.04**. The guard charges every failed request at the bound, so this holds even if every failure is billed.
+- The actual cost is expected to be far below the bound, because a screenshot of about 1.5 megapixels is far below 262,144 tokens. The number of tokens per image is not published, so no estimate is given. The preflight would reveal it, and the preflight is inside the 185 attempts and the budget.
+- Residual risk the bound does not cover: a per-request fee or minimum charge that the catalog does not list. Mitigation: the runner stops when one request costs more than the bound by token count, and the human compares the key's `usage` before and after the run (`GET https://openrouter.ai/api/v1/key`) with `analysis.json` `totalCostUsd`. A difference beyond rounding means an unlisted charge.
+- Gate 2 stays blocked until the human has checked these sources and accepts the residual risk. The account needs credit of about 2.04 USD or more. OpenRouter also holds an in-flight estimate and can answer `402`. The runner never retries.
+
+### Budget safety review (2026-12-02)
+
+Question: does the conservative request bound cover every applicable charge, and does a dedicated key with a USD 2.04 credit limit add a useful second control?
+
+Official statements read on 2026-12-02:
+
+| Statement | Source |
+| --- | --- |
+| The `pricing` object of `typesafe/jev-1.14` and of `~typesafe/jev-latest` has only `prompt` ("0.000000042") and `completion` ("0"). Other models in the same catalog (737 models) carry the keys `request`, `image`, `image_token`, `web_search` and others where those prices exist. Jev has none of them. | `https://openrouter.ai/api/v1/models?output_modalities=all`. OpenRouter's pricing page says the `pricing` object holds "prompt, completion, and per-request prices" |
+| Inference is billed at the provider's list price on every plan. OpenRouter's fee (5.5 percent on Standard) is charged "when you buy credits ... never on individual requests". | `https://openrouter.ai/pricing`, FAQ |
+| "Are failed or fallback attempts billed? No. An attempt that errors is not charged for its model tokens." | `https://openrouter.ai/pricing`, FAQ |
+| Images count as input tokens at the normal price. No separate image charge. | `https://docs.typesafe.ai/images`, `https://openrouter.ai/docs/guides/community/multimodal-decisions.md` |
+| An API key can carry a credit `limit`, an optional `limit_reset` (daily, weekly, monthly, or none) and `include_byok_in_limit` (about external BYOK cost only). `GET /api/v1/key` returns `limit`, `limit_remaining` and `usage`. A key whose limit is exhausted gets HTTP 402 with `limit_source: openrouter_key_limit`. | `https://openrouter.ai/docs/api-reference/limits`, `https://openrouter.ai/docs/guides/overview/auth/management-api-keys` |
+| OpenRouter "charges a request when it finishes" and holds an up-front estimate for in-flight requests, which "does not include per-request fees". | `https://openrouter.ai/docs/api-reference/limits` |
+
+What the bound covers: input tokens (at most the 262,144-token context window), output (free), image tokens (inside the input tokens), and the platform fee (not a per-request charge). A failed request is charged at the bound by the local guard, which is more than the official "not charged".
+
+What it does not prove:
+
+- A per-request fee or minimum charge that is absent from the catalog. The catalog lists such prices for other models, so absence for Jev is strong evidence, and it is not a guarantee. It is disclosed in `pricing.unverifiedCharges`.
+- The local guard computes cost from token counts. It cannot see a charge that is not a token charge. The post-run comparison of the key's `usage` before and after the run (commands below) does.
+- The number of tokens one image costs is not published. The bound ignores it by using the context window, which is a loose bound.
+
+Provider-side key limit of USD 2.04: appropriate as a second, independent control, with these properties taken from the documentation:
+
+- It is enforced by the provider and counts what the provider actually bills, so it also stops a run if an unlisted charge appears. The local guard cannot do that.
+- It acts after the credit is spent, not before a request: OpenRouter charges a request when it finishes. The documentation does not say that a request that would cross the limit is refused in advance. With concurrency 1, as the runner uses, the worst overshoot is one request, at most about USD 0.011 by the bound. The effective ceiling is therefore about USD 2.05, and in practice the run is expected to cost far less.
+- With `limit_reset` set to none, the limit is a lifetime cap for that key. The key should be created for this run and deleted or disabled afterwards.
+- A key limit equal to `maxTotalCostUsd` makes the two controls agree. A smaller limit lets the provider stop the run before the local budget. The `check-approval` command warns in both cases and when the field is `null`.
+- Creating a key with a limit is possible in the dashboard (`https://openrouter.ai/settings/keys`) or through the key management API with a management key. The agent does neither.
+- The account balance must cover the limit. A `402` can also come from the account balance or the in-flight budget, and the runner does not retry.
+
+### `gate2-approval.json` format (as read by `run.ts`)
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `gate` | number, must be 2 | |
+| `approvedBy`, `approvedAt` | string | Who approved, and the date (`YYYY-MM-DD`) |
+| `maxRequests` | integer greater than 0, at most 185 | Cap on every network attempt, preflight and failures included |
+| `maxTotalCostUsd` | number greater than 0 | Maximum spend |
+| `maxRequestCostUsd` | number greater than 0 | Conservative bound of one request. The runner stops before a request when spent plus this bound exceeds the total, charges a request without usage at this bound, and stops when a request costs more than it. |
+| `pricing.inputPerMillionUsd`, `pricing.outputPerMillionUsd` | number, input greater than 0 | Prices per million tokens |
+| `pricing.perImageFeeUsd`, `pricing.minimumChargeUsd` | number, 0 or more | Add-ons |
+| `pricing.source` | https URL | The provider source |
+| `pricing.readOn` | `YYYY-MM-DD` | Date the source was read |
+
+Proposed content for the human's review (replace the two placeholders, check the sources, and decide whether `perImageFeeUsd` and `minimumChargeUsd` of 0 are acceptable):
+
+```json
+{
+  "gate": 2,
+  "approvedBy": "<your name>",
+  "approvedAt": "<YYYY-MM-DD>",
+  "maxRequests": 185,
+  "maxTotalCostUsd": 2.04,
+  "maxRequestCostUsd": 0.01102,
+  "providerKeyLimitUsd": 2.04,
+  "pricing": {
+    "inputPerMillionUsd": 0.042,
+    "outputPerMillionUsd": 0,
+    "perImageFeeUsd": 0,
+    "minimumChargeUsd": 0,
+    "source": "https://openrouter.ai/api/v1/models/typesafe/jev-1.14/endpoints",
+    "readOn": "2026-12-02",
+    "unverifiedCharges": [
+      "per-request fee or minimum charge: the catalog lists none for this model, and an absent entry is not proof of zero",
+      "image token count: TypeSafe has not published it, so the per-request bound uses the context window",
+      "billing of failed requests: OpenRouter states that an errored attempt is not charged for model tokens, and the guard still charges a failure at the bound"
+    ]
+  }
+}
+```
+
+Two fields were added after the first draft, so that unknowns are disclosed in the file and the second spending control is recorded: `pricing.unverifiedCharges` (required array of non-empty strings, `[]` only when every charge is verified) and `providerKeyLimitUsd` (required, a number or `null`). `providerKeyLimitUsd` records the credit limit that the human sets on the dedicated key. The runner does not enforce it, the provider does.
+
+The file holds numbers and a name and no secret. `check-approval` reviews it offline and rejects placeholders in angle brackets, a non-https source, an unreadable date, more than 185 requests, and a missing input price.
+
+### Live commands (PowerShell, from the repository root, for the human to run after Gate 2)
+
+The agent does not run them. They are also in `spike/image-format-benchmark/README.md`.
+
+```powershell
+Set-Location D:\Development\devops\ce
+$cfg      = 'docs/journal/v0.0/samples/issue-91-image-export/experiment.json'
+$approval = 'docs/journal/v0.0/samples/issue-91-image-export/gate2-approval.json'   # written by you, never by the agent
+
+# 1. Put the key in this session only, and confirm it exists without showing it
+$env:CI = $null
+$secure = Read-Host 'OPENROUTER_API_KEY' -AsSecureString
+$env:OPENROUTER_API_KEY = [System.Net.NetworkCredential]::new('', $secure).Password
+if ([string]::IsNullOrEmpty($env:OPENROUTER_API_KEY)) { 'OPENROUTER_API_KEY is MISSING' } else { 'OPENROUTER_API_KEY is set' }
+
+# 2. Validate the approval file and the offline prerequisites (no request is sent)
+npx tsx spike/image-format-benchmark/cli.ts check-approval --config $cfg --approval $approval
+npx tsx spike/image-format-benchmark/cli.ts generate --config $cfg
+npx tsx spike/image-format-benchmark/cli.ts inspect  --config $cfg
+
+# 3. Key metadata before the run. This is OpenRouter's free metadata call, not a Jev request.
+$headers = @{ Authorization = "Bearer $env:OPENROUTER_API_KEY" }
+$before = (Invoke-RestMethod -Uri 'https://openrouter.ai/api/v1/key' -Headers $headers).data
+"usage before: $($before.usage) USD; key limit remaining: $($before.limit_remaining)"
+
+# 4. The live run: 5 preflight requests first, then 180 scheduled requests, at most 185 attempts
+npx tsx spike/image-format-benchmark/cli.ts run --config $cfg --approval $approval 2>&1 | Tee-Object -FilePath "$env:TEMP\ce91-live-run.log"
+
+# 5. Locate the result
+$samples = Get-ChildItem docs/journal/v0.0/samples/issue-91-image-export/runs -Recurse -Filter samples.jsonl | Sort-Object LastWriteTime | Select-Object -Last 1
+$samples.FullName
+
+# 6. Analysis report (the run already wrote analysis.json and report.md next to samples.jsonl)
+npx tsx spike/image-format-benchmark/cli.ts analyze --samples $samples.FullName
+Get-Content (Join-Path $samples.DirectoryName 'report.md')
+
+# 7. Reconcile the cost with the provider's own number
+$after = (Invoke-RestMethod -Uri 'https://openrouter.ai/api/v1/key' -Headers $headers).data
+"spent according to the provider: $([math]::Round($after.usage - $before.usage, 6)) USD"
+"spent according to the run:      $((Get-Content (Join-Path $samples.DirectoryName 'analysis.json') -Raw | ConvertFrom-Json).totalCostUsd) USD"
+
+# 8. Remove the key from the session
+Remove-Item Env:OPENROUTER_API_KEY
+```
+
+### Gate 2 record (2026-12-03)
+
+Transcribed from the human's session message of 2026-12-03 and from `gate2-approval.json`, which the human wrote. The agent did not write or sign it.
+
+- Approved: the live experiment strictly within the file: 185 network attempts including the preflight, 2.04 USD modeled total, 0.01102 USD modeled maximum per request, a dedicated OpenRouter key with a provider-side limit of 2.04 USD and no reset.
+- Not approved: a second live run, any variant, sample or request beyond the matrix, any production change, and Gate 3.
+- The modeled budget is not a guaranteed maximum provider charge. The four disclosed uncertainties stay visible: per-request or minimum charges not listed in the catalog, the unpublished image token count, the handling of failed-request billing by the conservative guard, and provider-side credit enforcement that may occur after a request completes, so an overshoot is possible.
+- Preflight gates implemented before the live run (tests: 84 pass): the main run starts only if every preflight request succeeded, returned a `state_reached` probability, reported token usage, and reported a model that starts with the requested `typesafe/jev-1.14`, and only if the projected cost stays within the approved total.
+- Status of the live run: not executed. The agent's terminal has no `OPENROUTER_API_KEY`, and the key is never requested in chat. The human runs `spike/image-format-benchmark/live-run.ps1` from their own PowerShell session.

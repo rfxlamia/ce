@@ -35,7 +35,7 @@ The spec does not change the Reached_Threshold, the `finalState` semantics, the 
 - D1. The experiment is a measurement. A variant is chosen on correctness (classification against ground truth) and on stability, not because it raises `state_reached` (Requirement 8).
 - D2. Variant C (JPEG) is a lossy comparison. It is not pixel-identical to A and B, and its result is read as a separate effect (Requirement 5).
 - D3. Variant D (alternative RGB resampling) is a comparison only. It is excluded from production unless it can run on Windows and Linux with an existing dependency or a justified new one (Requirement 12).
-- D4. The experiment tooling is an offline-first manual script under `packages/ce/src/scripts/`, in the same style as `verify-jev-image.ts`. It adds no key to `ce.yml`, no Action input and no field to `run.json`. Per-sample records live in experiment output files, not in the Evidence bundle.
+- D4. The experiment tooling is an offline-first manual script under `spike/image-format-benchmark/`, in the style of the existing `spike/jev-openrouter/` and `spike/jev-vercel/` directories. It is not a workspace member and no production package, application, Action or workflow imports it. (Amended, C9; the earlier location was `packages/ce/src/scripts/`.) It adds no key to `ce.yml`, no Action input and no field to `run.json`. Per-sample records live in experiment output files, not in the Evidence bundle.
 - D5. The experiment sends requests built by the existing `finalImageQuestions()`, unchanged. It adds and rewords no catalog question (ADR 0011).
 - D6. The measurement is recorded in issue #91 or in a new ADR under `docs/decisions/`. Both are documentation and are allowed under ADR 0011.
 - D7. The sample size of at least 10 per variant comes from the issue. The design phase may raise it. It may not lower it.
@@ -43,7 +43,7 @@ The spec does not change the Reached_Threshold, the `finalState` semantics, the 
 
 ### Amendment record (approved 2026-12-02)
 
-The human requester approved amendments C1 to C8 explicitly in the Kiro session, in the message titled "Issue #91 — Explicit Human Decisions and Pre-Gate 1 Execution". The approval covers the text of this document only. It does not pass Gate 1 or Gate 2, and it is not the maintainer approval that ADR 0011 requires. The original acceptance criteria of issue #91 are unchanged.
+The human requester approved amendments C1 to C8 explicitly in the Kiro session, in the message titled "Issue #91 — Explicit Human Decisions and Pre-Gate 1 Execution", and amendment C9 in the message titled "Issue #91 — Finalize Gate 1 and Complete Gate 2 Preparation". The approval covers the text of this document only. It does not pass Gate 1 or Gate 2, and it is not the maintainer approval that ADR 0011 requires. The original acceptance criteria of issue #91 are unchanged.
 
 | Id | Decision | Changed text |
 | --- | --- | --- |
@@ -55,6 +55,7 @@ The human requester approved amendments C1 to C8 explicitly in the Kiro session,
 | C6 | Chromium encodes A and C. The repository encoder in Node encodes A′ and B. | R11.4 |
 | C7 | R4.5 requires screenshots that exceed the production resize threshold, captured at viewport 1280x1967 and DPR 1, with no extra tall-page scenario | R4.5 |
 | C8 | Decision criteria are baseline-relative and derived from Variant_A data. The 2-sigma margin is a diagnostic. Non-inferiority is not claimed without evidence. | R9.6, R9.10 |
+| C9 | The experiment tooling location is `spike/image-format-benchmark/`. The methodology and the acceptance criteria are unchanged. Human design decision of 2026-12-02. It is not a maintainer decision: the maintainer's review of PR #104 covered the documentation at commit 0472dc1 only. | D4, R14.9, R15.4 |
 
 ## Glossary
 
@@ -291,7 +292,7 @@ The human requester approved amendments C1 to C8 explicitly in the Kiro session,
 6. THE agent and the Experiment_Runner SHALL NOT mark a Gate as passed. A Gate SHALL pass only when an Approval_Record by a human names that Gate.
 7. THE Approval_Record of Gate 2 SHALL state the maximum number of requests and the maximum cost, and SHALL be referenced in the Experiment_Runner command (Requirement 10 criterion 5).
 8. IF a Gate is not approved, THEN THE work SHALL stay at the step before that Gate and SHALL NOT proceed.
-9. WHILE Gate 4 is not approved, THE branch `fix/91-opaque-final-image` SHALL contain no change to production code under `packages/ce/src/`. Experiment tooling under `packages/ce/src/scripts/` is not production code, and it is allowed once Gate 1 is approved.
+9. WHILE Gate 4 is not approved, THE branch `fix/91-opaque-final-image` SHALL contain no change to production code under `packages/ce/src/`. Experiment tooling under `spike/image-format-benchmark/` is not production code and changes nothing under `packages/`, and it is allowed once Gate 1 is approved. (Amended, C9.)
 10. WHILE Gate 2 is not approved, THE work SHALL make no request to Jev, and tests of the Experiment_Runner SHALL use the Fake_Gateway.
 
 ### Requirement 15: Experiment tooling quality
@@ -303,7 +304,7 @@ The human requester approved amendments C1 to C8 explicitly in the Kiro session,
 1. THE Experiment_Runner SHALL have unit tests that use the Fake_Gateway and that cover Sample_Record writing, the failed-request record, the request-count stop, the `CI` refusal and the missing-key error.
 2. THE analysis tool SHALL have unit tests with fixed Sample_Records that check each statistic of Requirement 9, including a case with a failed Sample and a case with byte-identical repeats.
 3. THE inspection mode SHALL have tests with small generated PNG files (RGBA, RGB, and RGBA with a non-opaque pixel) that check the reported color type, the alpha minimum and maximum, and the metadata chunks.
-4. THE experiment tooling SHALL NOT be imported by production code under `packages/ce/src/` outside `scripts/`, and the package build SHALL NOT ship it as a public API.
+4. THE experiment tooling SHALL NOT be imported by any production package, application, Action or workflow (`packages/`, `apps/`, `examples/`, `action/`, `.github/`), and no package build SHALL ship it. (Amended, C9.)
 5. THE experiment tooling SHALL stay out of the default `npm test` network path: tests that launch Chromium SHALL be named `*.integration.test.ts`.
 
 ### Requirement 16: Results documentation
