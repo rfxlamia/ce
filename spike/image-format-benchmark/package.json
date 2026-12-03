@@ -1,0 +1,14 @@
+{
+  "name": "ce-spike-image-format-benchmark",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Throwaway benchmark for GitHub issue #91 (final image export format). Not a workspace member. Declares no dependency: it uses the repository's installed packages.",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "engines": {
+    "node": ">=22.12"
+  }
+}
